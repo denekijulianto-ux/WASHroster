@@ -424,30 +424,68 @@ const ROLE_FAM=[["Suplai Air Bersih","Kualitas Air","Operator Unit Pengolahan Ai
 const KW={bencana:["wash","watsan","mtdb","satgana","tanggap darurat","tdb","asesmen","assessment","kaji cepat","surge","eru","operator","teknisi","wtu","pengolahan air","water treatment","sanitasi darurat","pengungsian","bencana","respon","logistik","sar","pertolongan pertama","ksr"],
   non_bencana:["tot","tof","fasilitator","pelatih","trainer","narasumber","instruktur","sertifikasi","bnsp","asesor","phast","chast","modul","kurikulum","workshop","pelatihan","mengajar","guru","dosen","penyuluh","promosi kesehatan","pbi","sibat"]};
 const kwHit=(txt,k)=>k.length<=4?new RegExp("(^|[^a-z])"+k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^a-z]|$)").test(txt):txt.includes(k);
+/* Analisis pengalaman per kalimat: hanya bukti WASH yang menjadi tolok ukur utama. */
+const WASH_RX=/\b(wash|watsan|air bersih|air minum|sanitasi|jamban|mck|toilet|higien\w*|hygiene|kebersihan|phast|chast|ctps|cuci tangan|stbm|kualitas air|uji air|pengolahan air|penjernih\w*|wtu|wtp|ipal|limbah|sampah|vektor|fogging|kit kebersihan|tangki air|distribusi air|sumur|drainase|manajemen kebersihan menstruasi|mhm)\b/i;
+const TEACH_RX=/(\btot\b|\btof\b|fasilitator|\bfasilitasi\b|\bpelatih\b|\bmelatih\b|trainer|instruktur|narasumber|pemateri|mengajar|penyuluh\w*|sosialisasi|edukasi|asesor|\bmentor)/i;
+const RESP_RX=/(respon|tanggap darurat|\btdb\b|mtdb|satgana|bencana|gempa|banjir|tsunami|erupsi|longsor|kekeringan|kebakaran|pengungsi\w*|posko|huntara|ditugaskan|penugasan|bertugas|deploy|operasi|distribusi|operator|instalasi|pemasangan|pembangunan|covid|pandemi)/i;
+const ATTEND_RX=/(pelatihan|diklat|training|kursus|sertifikasi|workshop|seminar|bimtek)/i;
+const TEACH_ROLES=["Fasilitator","Narasumber/Pembicara","Asesor","Moderator"];
+const washCache=new Map();
+function washProfile(m){
+  const X=m.extra||{},train=[m.skills,X.trainings,X.certs,X.skills_extra].filter(Boolean).join("\n"),act=[X.activity,X.contribution,X.experience].filter(Boolean).join("\n");
+  const sig=train+"\u0001"+act,hit=washCache.get(m.id);if(hit&&hit.sig===sig)return hit.r;
+  const r={resp:[],teach:[],train:[],act:[],nonTeach:[],nonResp:[]},seen=new Set();
+  const seg=(t,src)=>String(t||"").split(src==="train"?/\n+|[;,•·]+|(?<=[.!?])\s+/:/\n+|(?<=[.;!?])\s+|\s*[•·]\s*/).map(x=>x.trim().replace(/^[-*\d.)\s]+/,"")).filter(x=>x.length>2).forEach(x=>{
+    const k=x.toLowerCase().slice(0,80);if(seen.has(k))return;seen.add(k);
+    const W=WASH_RX.test(x),T=TEACH_RX.test(x),R=RESP_RX.test(x),A=ATTEND_RX.test(x);
+    if(W&&T&&!(src==="train"&&A&&!/\b(tot|tof|pelatih)\b/i.test(x)))r.teach.push(x);
+    else if(W&&R&&!(src==="train"&&A))r.resp.push(x);
+    else if(W)(src==="train"?r.train:r.act).push(x);
+    else if(T&&!(A&&!/\b(tot|tof|pelatih)\b/i.test(x)))r.nonTeach.push(x);
+    else if(R)r.nonResp.push(x);});
+  seg(train,"train");seg(act,"act");
+  washCache.set(m.id,{sig,r});return r}
+const clip=(t,n)=>{t=String(t).replace(/\s+/g," ").trim();return t.length>n?t.slice(0,n-1)+"…":t};
 function relevance(m,a){
-  let sc=0;const why=[],kind=kindOf(a);
+  let sc=0;const why=[],kind=kindOf(a),teachRole=kind==="non_bencana"&&TEACH_ROLES.includes(a.role);
   const wr=wantRole(a);
-  if(wr&&m.role===wr){sc+=kind==="bencana"?40:25;why.push("Profil cocok")}
-  else if(wr&&(m.role==="Koordinator WASH"||wr==="Koordinator WASH"||ROLE_FAM.some(f=>f.includes(m.role)&&f.includes(wr)))){sc+=kind==="bencana"?18:10;why.push("Profil terkait")}
+  if(wr&&m.role===wr){sc+=kind==="bencana"?30:15;why.push("Profil cocok")}
+  else if(wr&&(m.role==="Koordinator WASH"||wr==="Koordinator WASH"||ROLE_FAM.some(f=>f.includes(m.role)&&f.includes(wr)))){sc+=kind==="bencana"?12:6;why.push("Profil terkait")}
   const mine=(a.cand||{})[m.id];
-  if(m.status==="tersedia"){sc+=15;why.push("Tersedia")}
+  if(m.status==="tersedia"){sc+=10;why.push("Tersedia")}
   else if(m.status==="ditugaskan"&&!(mine&&mine.state==="terpilih")){sc-=40;why.push("Sedang bertugas")}
   else if(m.status==="tidak"){sc-=25;why.push("Tidak tersedia")}
-  const X=m.extra||{},txt=[m.skills,m.lang,m.chapter,X.activity,X.contribution,X.confident,X.study,X.wants].filter(Boolean).join(" ").toLowerCase();
-  let posHits=[];
-  if(kind==="non_bencana"&&NB_KW[a.role]){const ph=NB_KW[a.role].filter(k=>kwHit(txt,k));posHits=ph;if(ph.length){sc+=Math.min(30,ph.length*10);why.push("Cocok "+a.role.toLowerCase()+": "+ph.slice(0,3).join(", "))}}
-  if(kind==="non_bencana"&&a.role==="Peserta"){const sub=(a.emergency||"").toLowerCase(),done=a.title&&txt.includes((a.title||"").toLowerCase().replace(/^(pelatihan|workshop)\s+/,"").split(" ")[0]);if(m.level==="Relawan (KSR/TSR)"){sc+=10;why.push("Relawan (sasaran peserta)")}if(done){sc-=10;why.push("Mungkin sudah pernah ikut")}}
-  const hits=a.role==="Peserta"?[]:KW[kind].filter(k=>kwHit(txt,k)&&!posHits.includes(k));
-  if(hits.length){sc+=Math.min(20,hits.length*5);why.push((kind==="bencana"?"Keahlian: ":"Fasilitasi: ")+hits.slice(0,3).join(", "))}
-  const sub=(a.emergency||"").toLowerCase().split(/[\/ ]/)[0];if(sub&&sub.length>3&&sub!=="lainnya"&&txt.includes(sub)){sc+=5;why.push("Pernah "+a.emergency.toLowerCase())}
+  const w=washProfile(m),n=x=>x.length,first=x=>x.length?" ("+clip(x[0],48)+")":"";
+  const core=(list,label)=>{if(!list.length)return 0;const v=Math.min(30,15+7*(list.length-1));why.push(label+first(list));return v};
+  const minor=(list,label,per,max)=>{if(!list.length)return 0;why.push(label+first(list));return Math.min(max,per*list.length)};
+  if(kind==="bencana"){
+    sc+=core(w.resp,"Respon layanan WASH");
+    sc+=minor(w.teach,"Melatih/mengajar WASH",5,8);
+    sc+=minor(w.train.concat(w.act),"Pelatihan/kegiatan WASH",5,10);
+  }else if(teachRole){
+    sc+=core(w.teach,"Melatih/mengajar WASH");
+    sc+=minor(w.resp,"Respon layanan WASH",5,10);
+    sc+=minor(w.train.concat(w.act),"Pelatihan/kegiatan WASH",5,10);
+  }else if(a.role==="Peserta"){
+    if(m.level==="Relawan (KSR/TSR)"){sc+=10;why.push("Relawan (sasaran peserta)")}
+    if(n(w.teach)){sc-=15;why.push("Mungkin sudah pernah ikut")}
+    else{const topic=(a.title||"").toLowerCase().replace(/^(pelatihan|workshop|simulasi)\s+/,"").split(" ")[0];if(topic&&topic.length>3&&w.train.some(t=>t.toLowerCase().includes(topic))){sc-=10;why.push("Mungkin sudah pernah ikut")}}
+    sc+=minor(w.act,"Kegiatan WASH",4,8);
+  }else{
+    const X=m.extra||{},txt=[m.skills,X.activity,X.contribution,X.skills_extra].filter(Boolean).join(" ").toLowerCase();
+    const ph=(NB_KW[a.role]||[]).filter(k=>kwHit(txt,k));if(ph.length){sc+=Math.min(20,ph.length*7);why.push("Cocok "+a.role.toLowerCase()+": "+ph.slice(0,3).join(", "))}
+    sc+=minor(w.train.concat(w.act,w.resp,w.teach),"Pengalaman WASH",4,8);
+  }
+  if(a.role!=="Peserta"){const nw=[];if(n(w.nonTeach))nw.push("melatih/TOT non-WASH");if(n(w.nonResp))nw.push("respon non-WASH");if(nw.length){sc+=Math.min(5,2*(n(w.nonTeach)+n(w.nonResp)));why.push("Nilai tambah: "+nw.join(" & "))}}
+  const sub=(a.emergency||"").toLowerCase().split(/[\/ ]/)[0];if(sub&&sub.length>3&&sub!=="lainnya"&&w.resp.some(t=>t.toLowerCase().includes(sub))){sc+=5;why.push("Pernah respon WASH "+a.emergency.toLowerCase())}
   let same=0,other=0;alerts().forEach(x=>{if(x.id===a.id)return;const c=(x.cand||{})[m.id];if(c&&c.state==="terpilih"&&x.start<=today()){kindOf(x)===kind?same++:other++}});
-  if(same||other){sc+=Math.min(15,same*5+other*2);why.push(`Pengalaman ${same+other}× penugasan`)}
+  if(same||other){sc+=Math.min(15,same*5+other*2);why.push(`Penugasan WASH lewat roster ${same+other}×`)}
   const prov=(m.province||"").toLowerCase().replace(/^(provinsi|prov\.?)\s+/,"").trim();
-  if(prov&&(a.location||"").toLowerCase().includes(prov)){sc+=kind==="bencana"?10:6;why.push("Provinsi sama")}
-  const lead=a.role==="Koordinator WASH"||(kind==="non_bencana"&&a.role!=="Peserta");
-  if(m.level==="Team Leader"&&lead){sc+=8;why.push("Team Leader")}
-  else if((m.level==="Staf PMI"||m.level==="Pengurus PMI")&&kind==="non_bencana"&&lead){sc+=4}
-  if(mine&&mine.self&&(mine.state==="mengajukan"||mine.state==="bersedia")){sc+=5;why.push("Mengajukan diri")}
+  if(prov&&(a.location||"").toLowerCase().includes(prov)){sc+=kind==="bencana"?6:4;why.push("Provinsi sama")}
+  const lead=a.role==="Koordinator WASH"||teachRole;
+  if(m.level==="Team Leader"&&lead){sc+=5;why.push("Team Leader")}
+  else if((m.level==="Staf PMI"||m.level==="Pengurus PMI")&&teachRole){sc+=3}
+  if(mine&&mine.self&&(mine.state==="mengajukan"||mine.state==="bersedia")){sc+=3;why.push("Mengajukan diri")}
   return {score:Math.max(0,Math.min(100,sc)),why}}
 const NEG_WHY=["Sedang bertugas","Tidak tersedia","Mungkin sudah pernah ikut"];
 function reasonSentence(r){const pos=r.why.filter(w=>!NEG_WHY.includes(w)),neg=r.why.filter(w=>NEG_WHY.includes(w));
@@ -461,7 +499,7 @@ function fieldHistory(X){const src=[X.activity,X.contribution,X.experience].filt
 function memberSummary(m){
   const X=m.extra||{},past=[];alerts().forEach(a=>{const c=(a.cand||{})[m.id];if(c&&c.state==="terpilih")past.push(a)});past.sort((x,y)=>(y.start||"").localeCompare(x.start||""));
   const nb=past.filter(a=>kindOf(a)==="non_bencana").length,b=past.length-nb,now=past.find(a=>phase(a)!=="selesai"&&a.start<=today());
-  const txt=[m.skills,m.chapter,X.activity,X.contribution,X.confident].filter(Boolean).join(" ").toLowerCase(),hb=KW.bencana.filter(k=>kwHit(txt,k)),hn=KW.non_bencana.filter(k=>kwHit(txt,k));
+  const wp=washProfile(m);
   const miss=[!m.photo&&"foto",!m.mis&&"No. MIS",!m.chapter&&"asal markas",!m.skills&&"keahlian",!m.phone&&"nomor WA",!m.email&&"email"].filter(Boolean);
   const reps=Object.keys(m.reports||{}).length,from=[m.chapter,m.province].filter(Boolean).map(esc).join(", ");
   const LV={"Relawan (KSR/TSR)":"teal","Staf PMI":"ok","Pengurus PMI":"red","Team Leader":"red"};
@@ -476,10 +514,13 @@ function memberSummary(m){
   const fh=fieldHistory(X);
   const fhHTML=fh.length?`<div class="actbox" style="background:color-mix(in srgb,var(--danger,#C8102E) 7%,transparent)"><span class="lbl-up" style="font-size:.68rem">Pengalaman lapangan (disebut di isian Form)</span><ul class="fh">${fh.map(t=>`<li>${esc(t)}</li>`).join("")}</ul><span class="muted" style="font-size:.74rem">Dikutip otomatis dari jawaban aktivitas/kontribusi. Spreadsheet tidak punya kolom riwayat penugasan tersendiri.</span></div>`:"";
   const bg=[["Pendidikan",[X.education,X.study].filter(Boolean).join(" — ")],["Ingin bertugas di",X.wants],["Percaya diri di",X.confident],["Pelatihan",X.trainings],["Sertifikasi",X.certs],["Skill tambahan",X.skills_extra]].filter(([,v])=>v);
-  const str=[];if(hb.length)str.push(`<span class="pill red">Bencana</span> ${esc(hb.slice(0,4).join(", "))}`);if(hn.length)str.push(`<span class="pill teal">Non bencana</span> ${esc(hn.slice(0,4).join(", "))}`);
+  const wrow=(lbl,cls,list)=>list.length?`<div class="wrow"><span class="pill ${cls}">${lbl} · ${list.length}</span><span>${esc(clip(list[0],110))}${list.length>1?` <span class="muted">+${list.length-1} lainnya</span>`:""}</span></div>`:"";
+  const wash=[wrow("Respon layanan WASH","red",wp.resp),wrow("Melatih/mengajar WASH","red",wp.teach),wrow("Pelatihan/kegiatan WASH","teal",wp.train.concat(wp.act))].join("");
+  const extra=[wrow("Nilai tambah: melatih/TOT non-WASH","off",wp.nonTeach),wrow("Nilai tambah: respon non-WASH","off",wp.nonResp)].join("");
+  const str=[`<div class="wbox"><span class="lbl-up" style="font-size:.68rem">Penilaian pengalaman WASH</span>${wash||`<p class="muted" style="font-size:.84rem;margin:0">Belum ada bukti respon atau melatih di layanan WASH pada isian Form/profil.</p>`}${extra}</div>`];
   return `${head}<p style="font-size:.9rem;line-height:1.55">${out.join(" ")}</p>${fhHTML}${act}
     ${bg.length?`<dl class="kv bgkv">${bg.map(([k,v])=>`<dt>${k}</dt><dd class="pre">${esc(v)}</dd>`).join("")}</dl>`:""}
-    ${str.length?`<div style="display:flex;flex-direction:column;gap:5px;font-size:.84rem"><span class="muted">Kekuatan terdeteksi:</span>${str.map(x=>`<div>${x}</div>`).join("")}</div>`:""}${miss.length?`<p class="note" style="font-size:.82rem">Data belum lengkap: ${miss.join(", ")}. Profil lengkap membuat rekomendasi lebih tepat.</p>`:""}`}
+    ${str.join("")}${miss.length?`<p class="note" style="font-size:.82rem">Data belum lengkap: ${miss.join(", ")}. Profil lengkap membuat rekomendasi lebih tepat.</p>`:""}`}
 function recRow(m,a,r,showAlert){const c=(a.cand||{})[m.id];
   return `<div class="recrow">${scoreBadge(r)}<div class="recbody">${showAlert?`<b>${esc(a.role)} — ${esc(a.title)}</b><small class="muted mono">${esc(a.code)} · ${KINDS[kindOf(a)]} · ${esc(a.location)}</small>`:`<b class="clicky" data-act="selm" data-m="${m.id}">${esc(m.name)}</b><small class="muted">${esc(m.role)} · ${esc(m.province||"-")}</small>`}<small class="why">${esc(reasonSentence(r))}</small></div>
     <div class="recact">${c?pill(CSTAT,c.state):`<button class="btn sm primary" data-act="rec-inv" data-a="${a.id}" data-m="${m.id}">Undang</button>`}</div></div>`}
@@ -509,7 +550,7 @@ function selCenter(a){
       `${c.state!=="bersedia"?`<button class="btn sm" data-act="cstate" data-v="bersedia" data-a="${a.id}" data-m="${m.id}">Bersedia</button>`:""}${c.state!=="menolak"?`<button class="btn sm" data-act="cstate" data-v="menolak" data-a="${a.id}" data-m="${m.id}">Menolak</button>`:""}<button class="btn sm alert" data-act="select" data-a="${a.id}" data-m="${m.id}" ${c.state==="menolak"||m.status==="ditugaskan"?"disabled":""} title="${m.status==="ditugaskan"?"Sedang bertugas di penugasan lain":"Pilih dan terbitkan kartu"}">Pilih</button>`}${(a.cand||{})[m.id]?`<button class="btn sm ghost danger" data-act="uncand" data-a="${a.id}" data-m="${m.id}" title="Keluarkan dari daftar" aria-label="Keluarkan">${I.x}</button>`:""}</div></div></div></div>`}).join("");
   return `<div class="dhead"><div class="row" style="gap:8px"><span class="mono muted">${esc(a.code)}</span>${pill(ASTAT,a.status)}${sampleTag(a)}<span class="pill ${kindOf(a)==="bencana"?"red":"teal"}">${KINDS[kindOf(a)]}</span><span class="pill teal">${esc(a.emergency||"")}</span></div><h1>${esc(a.role)} — ${esc(a.title)}</h1></div>
   <dl class="facts"><div><dt>Lokasi</dt><dd>${esc(a.location)}</dd></div><div><dt>Periode</dt><dd>${fmt(a.start)} – ${fmt(endOf(a))}</dd></div><div><dt>Durasi</dt><dd>${a.dur} hari</dd></div><div><dt>Batas konfirmasi</dt><dd>${fmt(a.deadline)}</dd></div></dl>
-  <div class="card"><div class="card-h"><div><h2>Kandidat <span class="mono muted" style="font-size:.95rem">${chosen}/${a.slots||1} terpilih</span></h2><p class="muted" style="font-size:.84rem;margin-top:2px">Diurutkan dari yang paling cocok dengan jenis penugasan (skor 0–100: profil, ketersediaan, keahlian, pengalaman, provinsi). Tombol Email dan WA membuka pesan yang sudah terisi. Pesan terkirim setelah Anda menekan kirim di aplikasi tersebut.</p></div></div>
+  <div class="card"><div class="card-h"><div><h2>Kandidat <span class="mono muted" style="font-size:.95rem">${chosen}/${a.slots||1} terpilih</span></h2><p class="muted" style="font-size:.84rem;margin-top:2px">Diurutkan dari yang paling cocok (skor 0–100). Tolok ukur utama: pengalaman respon layanan WASH (penugasan bencana) atau melatih/mengajar WASH (fasilitator, narasumber); TOT atau respon di luar WASH hanya nilai tambah. Tombol Email dan WA membuka pesan yang sudah terisi. Pesan terkirim setelah Anda menekan kirim di aplikasi tersebut.</p></div></div>
     ${cs.length?`<div class="clist">${rows}</div>`:`<div class="card-b"><p class="muted">Belum ada kandidat. Undang anggota di bawah, atau tunggu relawan mengajukan diri dari portal mereka.</p></div>`}</div>
   ${a.status==="terbuka"?`<div class="card"><div class="card-h"><div><h2>Undang anggota roster</h2><p class="muted" style="font-size:.84rem;margin-top:2px">Anggota paling cocok ada di atas. Centang anggota lalu masukkan ke daftar kandidat. Setelah itu kirim alert lewat Email atau WA di tabel atas.</p></div></div><div class="card-b">
     <div class="toolbar"><label class="search">${I.search}<input id="invq" placeholder="Cari anggota…" value="${esc(S.inv.q)}" aria-label="Cari anggota untuk diundang"></label>${wantRole(a)?`<label class="toggle"><input type="checkbox" id="invrole" ${S.inv.roleOnly?"checked":""}>Hanya profil ${esc(wantRole(a))}</label>`:""}<label class="toggle"><input type="checkbox" id="invavail" ${S.inv.availOnly?"checked":""}>Hanya yang tersedia</label><button class="btn sm" data-act="inv-top" data-a="${a.id}">${I.check}Centang 10 teratas</button></div>

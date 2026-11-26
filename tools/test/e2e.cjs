@@ -223,7 +223,7 @@ const OUT = process.env.SHOTS || "/tmp";
     await p.click("tr[data-act=selm]:has-text('Respon Cepat')");
     await p.waitForSelector("text=Pengurus Bidang Penanggulangan Bencana"); await p.waitForSelector("text=Guru SD dan penggerak posyandu di desa");
     await p.waitForSelector(".memb >> text=Pengurus PMI"); await p.waitForSelector("text=Pengalaman kemanusiaan bersama PMI");
-    await p.click(".more summary"); await p.waitForSelector("text=Melatih 30 kader posyandu"); await p.waitForSelector(".fh >> text=posko pengungsian gempa Cianjur 2022");
+    await p.click(".more summary"); await p.waitForSelector("text=Melatih 30 kader posyandu"); await p.waitForSelector(".fh >> text=posko pengungsian gempa Cianjur 2022"); await p.waitForSelector(".wbox >> text=Respon layanan WASH · 1"); await p.waitForSelector(".wbox >> text=Melatih/mengajar WASH · 2"); await p.locator(".wbox").scrollIntoViewIfNeeded(); await shot("10c-wash");
     await p.locator(".memb").scrollIntoViewIfNeeded(); await shot("10b-member-extra");
     await p.waitForSelector(".recrow >> text=Cocok karena");
     const row = p.locator(".recrow:has-text('Tanggap Darurat Banjir Demak')");
