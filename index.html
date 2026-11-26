@@ -282,6 +282,7 @@ textarea.input{min-height:90px;resize:vertical}
 .pre{white-space:pre-line;overflow-wrap:anywhere}
 .actbox{display:flex;flex-direction:column;gap:6px;background:var(--teal-soft);border-radius:12px;padding:10px 12px;font-size:.86rem;line-height:1.5}
 .actbox p{margin:0}
+.fh{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .more summary{cursor:pointer;color:var(--teal);font-weight:600;font-size:.82rem}
 .more[open] summary{margin-bottom:4px}
 .bgkv{font-size:.84rem}
@@ -317,6 +318,19 @@ textarea.input{min-height:90px;resize:vertical}
 .mr-bar{height:6px;border-radius:99px;background:var(--teal-soft);overflow:hidden}.mr-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#4C93E6,#17478C)}
 .mr-c{flex:none;font:700 .9rem/1 var(--mono,ui-monospace,monospace)}
 @media (max-width:860px){.mapf{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}.mapf button{flex:none}.mapgrid2{grid-template-columns:1fr}.mapbox{min-height:260px;border-right:0;border-bottom:1px solid var(--line)}.maplist{max-height:280px}}
+.clist{display:flex;flex-direction:column}
+.crow{display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-top:1px solid var(--line)}
+.crow:first-child{border-top:0}
+.crow.chosen{background:color-mix(in srgb,var(--teal-soft) 55%,transparent)}
+.crow.declined{opacity:.7}
+.ctop{display:flex;align-items:flex-start;gap:12px}
+.cid{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.cid b{font-size:1rem}.cid small{font-size:.8rem}
+.cbot{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,1.3fr) auto;gap:10px 18px;align-items:start;padding:10px 12px;border-radius:12px;background:var(--panel2,rgba(47,120,212,.05));border:1px solid var(--line)}
+.cpart{display:flex;flex-direction:column;gap:6px;min-width:0}
+.clbl{font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.cdec .row{justify-content:flex-start}
+@media (max-width:760px){.cbot{grid-template-columns:1fr}.crow{padding:14px 12px}}
 .recrow{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .recrow:first-of-type{border-top:0}
 .recbody{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
