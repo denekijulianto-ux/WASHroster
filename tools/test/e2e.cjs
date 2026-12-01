@@ -214,6 +214,18 @@ const OUT = process.env.SHOTS || "/tmp";
     const first = await p.$eval(".clist .crow .cid b", x => x.textContent); if (first !== "Fasil Ahli") throw new Error("candidate table first: " + first);
     await shot("09-relevance");
   });
+  await step("admin downloads the candidate list of an alert (.xlsx)", async () => {
+    const al = await p.evaluate(() => window.__mockdb.alerts.find(x => x.title === "Tanggap Darurat Banjir Demak"));
+    await p.goto(URL + "#seleksi-" + al.id); await p.waitForSelector("[data-act=cand-xlsx]");
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 6000 }), p.click(".card-h [data-act=cand-xlsx]")]);
+    if (!/^kandidat-WASH-.*\.xlsx$/.test(dl.suggestedFilename())) throw new Error("name: " + dl.suggestedFilename());
+    const XLSX = require(require("path").join(process.cwd(), "node_modules/xlsx"));
+    const wb = XLSX.readFile(await dl.path());
+    if (wb.SheetNames.join(",") !== "Pelamar,Semua kandidat,Info alert") throw new Error("sheets: " + wb.SheetNames);
+    const ap = XLSX.utils.sheet_to_json(wb.Sheets["Pelamar"]), all = XLSX.utils.sheet_to_json(wb.Sheets["Semua kandidat"]);
+    if (!ap.length || !ap.every(r => ["Mengajukan diri", "Bersedia", "Terpilih"].includes(r["Status kandidat"]))) throw new Error("pelamar: " + JSON.stringify(ap.map(r => r["Status kandidat"])));
+    if (all.length < ap.length || !("Skor kecocokan" in all[0]) || !("Alasan kecocokan" in all[0])) throw new Error("all: " + JSON.stringify(all[0]));
+  });
   await step("member summary, match reasons and recommendations", async () => {
     await p.click(".tab:has-text('Beranda')"); await p.waitForSelector("text=Rekomendasi anggota untuk alert terbuka");
     await p.click(".tab:has-text('Anggota Roster')"); await p.click("tr[data-act=selm]:has-text('Respon Cepat')");
