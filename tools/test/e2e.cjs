@@ -176,6 +176,8 @@ const OUT = process.env.SHOTS || "/tmp";
     if (await p.locator("[data-act=mode][data-v=anggota]").count()) await p.click("[data-act=mode][data-v=anggota]");
     await p.waitForSelector("text=Pengumuman anggota terpilih", { timeout: 4000 });
     if (await p.getAttribute("#m-wag a", "href") !== "https://chat.whatsapp.com/AbCdEf123456") throw new Error("join group button missing"); await p.waitForSelector("text=Selamat, Anda terpilih");
+    const order = await p.evaluate(() => { const c = document.querySelector("#m-ann .ann"); const l = c.querySelector(".annlist"), t = c.querySelector(".ann-prep"); return !!(l && t && (l.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) && /Kepada seluruh personel yang telah terpilih/.test(t.textContent)); });
+    if (!order) throw new Error("preparation text missing or not after the names list");
     await p.waitForSelector("text=MIS-3374-0012");
     await p.click("#m-card [data-act=card]"); await p.waitForSelector("#dlbtn"); await p.waitForTimeout(1200); await shot("06-idcard");
     const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 6000 }), p.click("#dlbtn")]);

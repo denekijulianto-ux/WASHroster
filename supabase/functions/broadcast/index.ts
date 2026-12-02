@@ -44,6 +44,8 @@ Periode: ${fmtDate(a.start_date)} – ${fmtDate(end)} (${a.dur} hari)
 
 Anggota terpilih:
 ${names.map((n, i) => `${i + 1}. ${n.name}${n.card_no ? " (" + n.card_no + ")" : ""}`).join("\n") || "-"}
+
+Kepada seluruh personel yang telah terpilih untuk mengikuti penugasan PMI, diharapkan segera mempersiapkan segala kebutuhan penugasan, meliputi kelengkapan administrasi dan dokumen pribadi, kesiapan fisik dan mental, perlengkapan pribadi serta operasional, pemahaman terhadap tugas dan tanggung jawab, SOP, serta ketentuan keamanan dan keselamatan selama penugasan. Pastikan seluruh persiapan dilakukan dengan baik dan mengikuti arahan lebih lanjut dari tim koordinator sebelum keberangkatan.
 ${a.announce_note ? "\n" + a.announce_note + "\n" : ""}
 Anggota terpilih dapat melihat kartu ID penugasan di aplikasi Roster WASH.${link ? "\n" + link : ""}
 — Admin Roster WASH PMI`;

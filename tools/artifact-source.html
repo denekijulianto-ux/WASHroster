@@ -66,6 +66,7 @@ a{color:var(--teal)}
 .logos img{height:34px;width:auto;display:block}
 .ann{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;background:var(--panel)}
 .ann.mine{border-color:var(--teal);box-shadow:inset 4px 0 0 var(--teal)}
+.ann-prep{margin:0;font-size:.86rem;line-height:1.55;padding:10px 12px;border-radius:10px;background:var(--teal-soft);color:var(--ink)}
 .ann-yes{background:var(--teal-soft);color:var(--teal);font-weight:600;border-radius:8px;padding:8px 10px;font-size:.88rem}
 .annlist{display:flex;flex-wrap:wrap;gap:8px}
 .annp{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:5px 10px 5px 5px;background:var(--panel-2)}
@@ -756,15 +757,17 @@ function depList(items,opt){opt=opt||{};
     return `<div class="ditem">${pic}<div><div class="t">${esc(nm)}${mine?' <span class="pill teal">Anda</span>':""}</div><div class="s">${esc(a.role)} · ${esc(a.location)}</div><div class="s">${ph==="aktif"?`Hari ke-${day} dari ${a.dur}`:`Berangkat ${fmt(a.start)}`} · s/d ${fmt(endOf(a))}</div><div class="prog"><i style="width:${done}%"></i></div></div>${opt.card&&(m||mine)?`<button class="btn sm" data-act="card" data-a="${a.id}" data-m="${c.mid}">${I.id}Kartu</button>`:""}</div>`}).join("")}</div>`}
 
 /* ---------- announcements of selected members ---------- */
+const ANN_PREP="Kepada seluruh personel yang telah terpilih untuk mengikuti penugasan PMI, diharapkan segera mempersiapkan segala kebutuhan penugasan, meliputi kelengkapan administrasi dan dokumen pribadi, kesiapan fisik dan mental, perlengkapan pribadi serta operasional, pemahaman terhadap tugas dan tanggung jawab, SOP, serta ketentuan keamanan dan keselamatan selama penugasan. Pastikan seluruh persiapan dilakukan dengan baik dan mengikuti arahan lebih lanjut dari tim koordinator sebelum keberangkatan.";
 function annText(a){const sel=Object.values(a.cand||{}).filter(c=>c.state==="terpilih");const note=a.announce&&a.announce.note;
-  return `*PENGUMUMAN HASIL SELEKSI · ROSTER WASH PMI*\n${a.code} · ${a.role} — ${a.title}\nLokasi: ${a.location}\nPeriode: ${fmtLong(a.start)} – ${fmtLong(endOf(a))} (${a.dur} hari)\n\nAnggota terpilih:\n${sel.map((c,i)=>`${i+1}. ${c.name||"Anggota roster"}${c.cardNo?" ("+c.cardNo+")":""}`).join("\n")||"-"}${note?"\n\n"+note:""}\n\nKartu ID penugasan dapat dilihat di Beranda Anggota.\n— Admin Roster WASH`}
+  return `*PENGUMUMAN HASIL SELEKSI · ROSTER WASH PMI*\n${a.code} · ${a.role} — ${a.title}\nLokasi: ${a.location}\nPeriode: ${fmtLong(a.start)} – ${fmtLong(endOf(a))} (${a.dur} hari)\n\nAnggota terpilih:\n${sel.map((c,i)=>`${i+1}. ${c.name||"Anggota roster"}${c.cardNo?" ("+c.cardNo+")":""}`).join("\n")||"-"}\n\n${ANN_PREP}${note?"\n\n"+note:""}\n\nKartu ID penugasan dapat dilihat di Beranda Anggota.\n— Admin Roster WASH`}
 function announced(){return alerts().filter(a=>a.announce&&a.announce.at).sort((x,y)=>y.announce.at-x.announce.at)}
 function annCard(a,opt){opt=opt||{};const sel=Object.entries(a.cand||{}).filter(([,c])=>c.state==="terpilih");const mine=!!(S.uid&&a.cand&&a.cand[S.uid]&&a.cand[S.uid].state==="terpilih");const isNew=opt.member&&a.announce.at>(S.annSeen||0);
   return `<article class="ann ${mine&&opt.member?"mine":""}"><div class="spread"><span class="lbl-up">Pengumuman hasil seleksi · ${stampT(a.announce.at)}</span>${isNew?'<span class="pill teal">Baru</span>':""}</div>
    <h3>${esc(a.role)} — ${esc(a.title)}</h3><div class="meta"><span class="mono">${esc(a.code)}</span><span>${I.pin}${esc(a.location)}</span><span>${I.cal}${fmt(a.start)} – ${fmt(endOf(a))}</span><span>${I.clock}${a.dur} hari</span></div>
    ${mine&&opt.member?`<p class="ann-yes">Selamat, Anda terpilih untuk penugasan ini. Kartu ID Anda ada di bagian Kartu ID saya.</p>`:""}
-   ${a.announce.note?`<p style="white-space:pre-line">${esc(a.announce.note)}</p>`:""}
    <div class="annlist">${sel.map(([mid,c])=>{const m=S.members[mid];const nm=(m&&m.name)||c.name||"Anggota roster";const pic=m&&m.photo?`<img class="av sm" src="${esc(m.photo)}" alt="">`:c.thumb?`<img class="av sm" src="${esc(c.thumb)}" alt="">`:`<div class="av sm" aria-hidden="true">${esc(initials(nm))}</div>`;return `<span class="annp">${pic}<span><b>${esc(nm)}</b>${mid===S.uid?' <span class="pill teal">Anda</span>':""}<small class="mono">${esc(c.cardNo||"")}</small></span></span>`}).join("")}</div>
+   <p class="ann-prep">${esc(ANN_PREP)}</p>
+   ${a.announce.note?`<p style="white-space:pre-line">${esc(a.announce.note)}</p>`:""}
    ${opt.admin?`<div class="row" style="gap:6px"><a class="btn sm" href="#seleksi-${a.id}">Kelola</a><a class="btn sm wa" target="_blank" rel="noopener" href="${esc("https://wa.me/?text="+encodeURIComponent(annText(a)))}">${I.wa}Bagikan ke grup WA</a></div>`:""}</article>`}
 function annAdminBox(a){
   const sel=cands(a).filter(c=>c.state==="terpilih");
