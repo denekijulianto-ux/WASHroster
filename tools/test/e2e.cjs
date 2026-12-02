@@ -274,6 +274,22 @@ const OUT = process.env.SHOTS || "/tmp";
     const rows = await p.$$eval("#rlist tbody tr", xs => xs.length); if (rows !== 2) throw new Error("bali rows: " + rows);
     await p.click("[data-act=fprovnorm-clear]"); await p.waitForTimeout(300);
   });
+  await step("admin creates and downloads a custom ID card", async () => {
+    await p.click(".tab:has-text('Kartu ID')"); await p.click("[data-act=cc-new]"); await p.waitForSelector("#ccform");
+    const opt = await p.$eval("#ccmem", s => [...s.options].find(o => /Biasa Saja/.test(o.textContent)).value);
+    await p.selectOption("#ccmem", opt); await p.waitForTimeout(200);
+    if (await p.inputValue("#ccname") !== "Biasa Saja") throw new Error("name not prefilled");
+    await p.click("[data-act=cc-save]"); await p.waitForSelector("#ccerr >> text=Isi kegiatan");
+    await p.fill("#ccrole", "Pendamping lapangan"); await p.fill("#cctitle", "Pelatihan WASH Darurat Garut"); await p.fill("#ccloc", "Garut, Jawa Barat");
+    await p.waitForSelector("#ccprev img"); await shot("13-custom-form");
+    await p.click("[data-act=cc-save]"); await p.waitForSelector("text=Kartu custom tersimpan");
+    await p.waitForSelector(".tile >> text=CUS-"); await p.waitForSelector("#ccimg img");
+    const saved = await p.evaluate(() => window.__mockdb.settings.find(x => x.key === "custom_cards"));
+    if (!saved || saved.value.list.length !== 1 || saved.value.list[0].name !== "Biasa Saja") throw new Error("not saved");
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 6000 }), p.click("[data-act=cc-dl]")]);
+    if (!/^kartu-id-CUS-\d{4}-001\.png$/.test(dl.suggestedFilename())) throw new Error("download: " + dl.suggestedFilename());
+    await shot("13b-custom");
+  });
   await step("profile origin: Partner National Societies / IFRC / Markas Pusat", async () => {
     await p.click("#tbar [data-act=new-member]"); await p.fill("#mname", "Sam PNS"); await p.fill("#mphone", "081399990000");
     await p.selectOption("#mchapk", "pns"); await p.waitForSelector("#mchapl >> text=Nama perhimpunan"); await p.fill("#mchap", "American Red Cross");

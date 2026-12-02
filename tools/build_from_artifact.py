@@ -2,7 +2,7 @@
 import re, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 src = (root / "tools/artifact-source.html").read_text()
-backend = (root / "tools/backend.part.js").read_text() + "\n" + (root / "tools/map.part.js").read_text()
+backend = (root / "tools/backend.part.js").read_text() + "\n" + (root / "tools/map.part.js").read_text() + "\n" + (root / "tools/customcard.part.js").read_text()
 
 # ---------- split ----------
 head_end = src.index('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs')

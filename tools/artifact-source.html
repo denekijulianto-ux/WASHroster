@@ -66,6 +66,9 @@ a{color:var(--teal)}
 .logos img{height:34px;width:auto;display:block}
 .ann{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;background:var(--panel)}
 .ann.mine{border-color:var(--teal);box-shadow:inset 4px 0 0 var(--teal)}
+.ccgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(240px,300px);gap:18px;align-items:start}
+.ccprev{position:sticky;top:0;display:flex;flex-direction:column;gap:8px}.ccprev img{width:100%;border-radius:14px;box-shadow:0 8px 22px -12px rgba(16,40,80,.45)}
+@media (max-width:760px){.ccgrid{grid-template-columns:1fr}.ccprev{position:static;max-width:300px;margin:0 auto}}
 .ann-prep{margin:0;font-size:.86rem;line-height:1.55;padding:10px 12px;border-radius:10px;background:var(--teal-soft);color:var(--ink)}
 .ann-yes{background:var(--teal-soft);color:var(--teal);font-weight:600;border-radius:8px;padding:8px 10px;font-size:.88rem}
 .annlist{display:flex;flex-wrap:wrap;gap:8px}
@@ -1111,7 +1114,10 @@ function vCardTab(){
   const all=assignments(),g=S.kg||"semua",groups=[["aktif","Sedang bertugas"],["akan","Akan berangkat"],["selesai","Selesai"]];
   const list=all.filter(x=>g==="semua"||phase(x.a)===g);
   const l=`<div class="lsec"><span class="lbl-up">Kelompok</span>${[["semua","Semua kartu"],...groups].map(([k,lb])=>`<button class="lrow ${g===k?"on":""}" data-act="kg" data-v="${k}"><span class="code ${k==="aktif"?"red":k==="akan"?"warn":k==="selesai"?"off":"teal"}">${k.slice(0,3).toUpperCase()}</span><span>${lb}</span><span class="c">${k==="semua"?all.length:all.filter(x=>phase(x.a)===k).length}</span></button>`).join("")}</div>
-   <div class="lsec"><p class="note">Kartu terbit otomatis saat anggota dipilih di tahap 3. Isinya foto, nama, posisi, lokasi, periode, durasi, dan kode QR.</p></div>`;
+   <div class="lsec"><span class="lbl-up">Kartu custom</span>${typeof ccList==="function"?`<button class="lrow ${g==="custom"?"on":""}" data-act="kg" data-v="custom"><span class="code red">CUS</span><span>Kartu custom</span><span class="c">${ccList().length}</span></button><div class="tools" style="margin-top:6px"><button class="tool primary" data-act="cc-new" style="grid-column:1/-1">${I.plus}Buat kartu ID custom</button></div>`:""}</div>
+   <div class="lsec"><p class="note">Kartu penugasan terbit otomatis saat anggota dipilih di tahap 3. Kartu custom untuk orang yang tidak melalui seleksi (pendamping, panitia, tamu, penugasan langsung).</p></div>`;
+  if(g==="custom"&&typeof ccTiles==="function"){const d=ccList().find(x=>x.id===S.ccSel)||null;setTimeout(ccPaintInspector,0);
+    return {l,c:`<div class="chead"><div><h1>Kartu ID custom</h1><p>${ccList().length} kartu · khusus Mode Admin</p></div><button class="btn primary" data-act="cc-new">${I.plus}Buat kartu custom</button></div>${ccTiles(S.ccSel)}`,r:ccInspector(d)}}
   const key=S.selCard;let sel=null;if(key){const [aid,mid]=key.split("|");sel=all.find(x=>x.a.id===aid&&x.m.id===mid)||null}
   const c=`<div class="chead"><div><h1>Kartu ID penugasan</h1><p>${all.length} kartu terbit</p></div></div>
    ${list.length?`<div class="cards">${list.map(({a,c,m})=>`<button class="tile ${key===a.id+"|"+m.id?"sel":""}" data-act="selc" data-a="${a.id}" data-m="${m.id}"><div class="band"><span>${phase(a)==="aktif"?"Bertugas":phase(a)==="akan"?"Akan berangkat":"Selesai"}</span><span class="mono">${esc(c.cardNo)}</span></div><div class="body"><div class="who">${av(m)}<div><b>${esc(m.name)}</b><small>${esc(a.role)}</small></div></div><dl class="kv"><dt>Lokasi</dt><dd>${esc(a.location)}</dd><dt>Periode</dt><dd>${fmt(a.start)} – ${fmt(endOf(a))}</dd><dt>Durasi</dt><dd>${a.dur} hari</dd></dl></div></button>`).join("")}</div>`:`<div class="empty"><h3>Belum ada kartu</h3><p>Pilih kandidat di tahap Seleksi Kandidat. Kartu langsung muncul di sini.</p><a class="btn primary" href="#seleksi">Ke Seleksi Kandidat</a></div>`}`;

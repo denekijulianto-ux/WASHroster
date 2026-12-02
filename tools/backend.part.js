@@ -72,6 +72,7 @@ async function loadAll(){
   const ik=s.find(x=>x.key==="intake");
   S.settings={app:app?app.value:{}};S.sync=sh?sh.value:null;S.intake=ik?ik.value:null;
   const wg=s.find(x=>x.key==="wa_group");S.waGroup=wg&&wg.value&&wg.value.url||"";
+  const ccs=s.find(x=>x.key==="custom_cards");S.customCards=ccs?ccs.value:null;
   const ss=s.find(x=>x.key==="sheet_source");S.sheetSource=ss?ss.value:null;
   S.uid=myId||"me";S.mcp=S.isAdmin?{}:null;
   S.meProfile={email:(S.session.user.email||"").toLowerCase(),name:""};
