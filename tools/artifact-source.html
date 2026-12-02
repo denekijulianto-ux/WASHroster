@@ -766,7 +766,6 @@ function annCard(a,opt){opt=opt||{};const sel=Object.entries(a.cand||{}).filter(
    <h3>${esc(a.role)} — ${esc(a.title)}</h3><div class="meta"><span class="mono">${esc(a.code)}</span><span>${I.pin}${esc(a.location)}</span><span>${I.cal}${fmt(a.start)} – ${fmt(endOf(a))}</span><span>${I.clock}${a.dur} hari</span></div>
    ${mine&&opt.member?`<p class="ann-yes">Selamat, Anda terpilih untuk penugasan ini. Kartu ID Anda ada di bagian Kartu ID saya.</p>`:""}
    <div class="annlist">${sel.map(([mid,c])=>{const m=S.members[mid];const nm=(m&&m.name)||c.name||"Anggota roster";const pic=m&&m.photo?`<img class="av sm" src="${esc(m.photo)}" alt="">`:c.thumb?`<img class="av sm" src="${esc(c.thumb)}" alt="">`:`<div class="av sm" aria-hidden="true">${esc(initials(nm))}</div>`;return `<span class="annp">${pic}<span><b>${esc(nm)}</b>${mid===S.uid?' <span class="pill teal">Anda</span>':""}<small class="mono">${esc(c.cardNo||"")}</small></span></span>`}).join("")}</div>
-   <p class="ann-prep">${esc(ANN_PREP)}</p>
    ${a.announce.note?`<p style="white-space:pre-line">${esc(a.announce.note)}</p>`:""}
    ${opt.admin?`<div class="row" style="gap:6px"><a class="btn sm" href="#seleksi-${a.id}">Kelola</a><a class="btn sm wa" target="_blank" rel="noopener" href="${esc("https://wa.me/?text="+encodeURIComponent(annText(a)))}">${I.wa}Bagikan ke grup WA</a></div>`:""}</article>`}
 function annAdminBox(a){
