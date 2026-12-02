@@ -591,20 +591,27 @@ function vCardTab(){
   if(sel){const {a,c:cd,m}=sel,txt=selectText(a,m,cd),subj="Penugasan terkonfirmasi: "+a.code+" "+a.role;
     r=`<div class="isec"><div id="inspcard"><div class="skeleton" style="height:420px;max-width:300px;margin:0 auto"></div></div></div>
      <div class="isec"><dl class="kv"><dt>No. kartu</dt><dd class="mono">${esc(cd.cardNo)}</dd><dt>Nama</dt><dd>${esc(m.name)}</dd><dt>Operasi</dt><dd>${esc(a.title)}</dd></dl>
-     ${isCardOwner(m.id)&&S.downloads?`<button class="btn primary" data-act="dlcard2" data-a="${a.id}" data-m="${m.id}">${I.dl}Unduh kartu (PNG)</button>`:`<p class="note">🔒 Kartu hanya bisa diunduh oleh pemiliknya (${esc(m.name)}) dari Beranda anggota → Kartu ID saya.</p>`}
+     ${cardEdited(cd)?`<p class="note" style="font-size:.8rem">✏️ Kartu ini sudah diubah admin.</p>`:""}
+     <div class="row" style="gap:6px">${canDlCard(m.id)&&S.downloads?`<button class="btn primary" data-act="dlcard2" data-a="${a.id}" data-m="${m.id}">${I.dl}Unduh kartu (PNG)</button>`:""}${S.isAdmin&&!memberView()?`<button class="btn" data-act="cardedit" data-a="${a.id}" data-m="${m.id}">${I.edit}Ubah kartu</button>`:""}</div>
      <div class="row" style="gap:6px">${m.phone?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(waHref(m.phone,txt))}" data-act="sent" data-ch="wa" data-a="${a.id}" data-m="${m.id}">${I.wa}Kirim via WA</a>`:""}${m.email?`<a class="btn" target="_blank" rel="noopener" href="${esc(mailHref(m.email,subj,txt))}" data-act="sent" data-ch="email" data-a="${a.id}" data-m="${m.id}">${I.mail}Kirim via email</a>`:""}</div>
-     <p class="note">Pesan WhatsApp/email mengarahkan anggota untuk mengunduh kartunya sendiri di aplikasi.</p></div>`}
+     <p class="note">Anggota juga bisa mengunduh kartunya sendiri dari Beranda anggota → Kartu ID saya.</p></div>`}
   return {l,c,r}}
 const isCardOwner=mid=>!!(S.session&&S.uid&&mid===S.uid&&S.members[mid]&&S.members[mid].account);
+const canDlCard=mid=>isCardOwner(mid)||(!!S.isAdmin&&!memberView());
+// Ubahan admin pada kartu (candidates.card_override) diterapkan hanya pada gambar kartu.
+function cardParts(a,m,c){const o=(c&&c.cardOverride)||{},has=k=>o[k]!==undefined&&o[k]!==null&&o[k]!=="";
+  return [Object.assign({},a,{role:has("role")?o.role:a.role,title:has("title")?o.title:a.title,location:has("location")?o.location:a.location,start:has("start")?o.start:a.start,dur:has("dur")?Math.max(1,+o.dur||1):a.dur}),
+    Object.assign({},m,{name:has("name")?o.name:m.name,mis:o.mis!==undefined&&o.mis!==null?o.mis:m.mis,photo:has("photo")?o.photo:m.photo}),c]}
+const cardEdited=c=>!!(c&&c.cardOverride&&Object.keys(c.cardOverride).some(k=>c.cardOverride[k]!==""&&c.cardOverride[k]!=null));
 function previewURL(cv){const W=cv.width,H=cv.height,o=document.createElement("canvas");o.width=W;o.height=H;const x=o.getContext("2d");x.drawImage(cv,0,0);
   x.save();x.translate(W/2,H/2);x.rotate(-Math.PI/5);x.textAlign="center";x.font="800 "+Math.round(W*.06)+"px 'Public Sans',sans-serif";
   for(let i=-4;i<=4;i++){x.fillStyle="rgba(19,35,58,.16)";x.fillText("PRATINJAU · PRATINJAU",0,i*W*.2);}
   x.restore();x.fillStyle="rgba(19,35,58,.82)";x.fillRect(0,H/2-W*.07,W,W*.14);x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";
   const t="PRATINJAU · hanya pemilik kartu yang dapat mengunduh";let fs=Math.round(W*.045);do{x.font="700 "+fs+"px 'Public Sans',sans-serif";fs--}while(x.measureText(t).width>W*.9&&fs>8);x.fillText(t,W/2,H/2);return o.toDataURL("image/jpeg",.8)}
 const noSave='oncontextmenu="return false" draggable="false" style="-webkit-touch-callout:none;user-select:none"';
-async function cardURL(a,m,c){const k=a.id+"|"+m.id,sig=[m.photo&&m.photo.length,m.name,m.mis,a.role,a.location,a.title,a.start,a.dur,c.cardNo].join("~");S.cardCache=S.cardCache||{};const hit=S.cardCache[k];if(hit&&hit.sig===sig)return hit;const cv=await drawCard(a,m,c);const v={sig,url:cv.toDataURL("image/png"),cv};S.cardCache[k]=v;return v}
+async function cardURL(a,m,c){const k=a.id+"|"+m.id,sig=[m.photo&&m.photo.length,m.name,m.mis,a.role,a.location,a.title,a.start,a.dur,c.cardNo,JSON.stringify(c.cardOverride||{})].join("~");[a,m]=cardParts(a,m,c);S.cardCache=S.cardCache||{};const hit=S.cardCache[k];if(hit&&hit.sig===sig)return hit;const cv=await drawCard(a,m,c);const v={sig,url:cv.toDataURL("image/png"),cv};S.cardCache[k]=v;return v}
 async function paintCardPreview(){const k=S.selCard;if(!k)return;const [aid,mid]=k.split("|");const a=S.alerts[aid],m=S.members[mid];const c=a&&(a.cand||{})[mid];if(!a||!m||!c)return;
-  const v=await cardURL(Object.assign({id:aid},a),Object.assign({id:mid},m),c);const box=$("#inspcard");if(box&&S.selCard===k)box.innerHTML=`<img class="cardimg" ${noSave} src="${isCardOwner(mid)?v.url:previewURL(v.cv)}" alt="Kartu penugasan ${esc(m.name)}">`}
+  const v=await cardURL(Object.assign({id:aid},a),Object.assign({id:mid},m),c);const box=$("#inspcard");if(box&&S.selCard===k)box.innerHTML=`<img class="cardimg" ${noSave} src="${canDlCard(mid)?v.url:previewURL(v.cv)}" alt="Kartu penugasan ${esc(m.name)}">`}
 
 /* ---- tab 5: summary ---- */
 function vSumTab(){
@@ -1038,17 +1045,49 @@ async function drawCard(a,m,c){
   x.restore();
   return cv;
 }
+function cardEditModal(aid,mid){
+  if(!S.isAdmin||memberView())return toast("Khusus Mode Admin.");
+  const a0=S.alerts[aid],m0=S.members[mid],c=a0&&(a0.cand||{})[mid];if(!a0||!m0||!c||c.state!=="terpilih")return;
+  const a=Object.assign({id:aid},a0),m=Object.assign({id:mid},m0),[ea,em]=cardParts(a,m,c);
+  S.ceDraft={aid,mid,photo:(c.cardOverride||{}).photo||""};
+  openModal("Ubah kartu ID · "+c.cardNo,`<div class="ccgrid"><form class="form" id="ceform" novalidate>
+      <p class="note field full" style="font-size:.82rem">Ubahan hanya berlaku pada kartu ini. Profil anggota dan data alert tidak berubah. Nomor kartu tidak berubah (${esc(c.cardNo)}).</p>
+      <div class="field full"><label for="cename">Nama di kartu</label><input class="input" id="cename" value="${esc(em.name)}"></div>
+      <div class="field"><label for="cemis">No. MIS (SIAMO)</label><input class="input mono" id="cemis" value="${esc(em.mis||"")}"></div>
+      <div class="field"><label for="cerole">Posisi</label><input class="input" id="cerole" value="${esc(ea.role)}"></div>
+      <div class="field full"><label for="cetitle">Kegiatan / operasi</label><input class="input" id="cetitle" value="${esc(ea.title)}"></div>
+      <div class="field full"><label for="celoc">Lokasi</label><input class="input" id="celoc" value="${esc(ea.location)}"></div>
+      <div class="field"><label for="cestart">Tanggal mulai</label><input class="input" type="date" id="cestart" value="${esc(ea.start)}"></div>
+      <div class="field"><label for="cedur">Durasi (hari)</label><input class="input" type="number" min="1" max="365" id="cedur" value="${esc(ea.dur)}"></div>
+      <div class="field full"><label for="cefile">Ganti foto di kartu (opsional)</label><input type="file" id="cefile" accept="image/*"><span class="hint">Kosongkan untuk memakai foto profil anggota.</span></div>
+      <p class="err field full" id="ceerr" hidden></p></form>
+      <div class="ccprev"><span class="lbl-up">Pratinjau</span><div id="ceprev"><div class="skeleton" style="height:420px"></div></div></div></div>`,
+    `${cardEdited(c)?`<button class="btn ghost danger" data-act="cardedit-reset" data-a="${aid}" data-m="${mid}" style="margin-right:auto">Kembalikan ke data asli</button>`:""}<button class="btn" data-act="close">Batal</button><button class="btn primary" data-act="cardedit-save" data-a="${aid}" data-m="${mid}">Simpan kartu</button>`,true);
+  cePreview()}
+function ceOverride(){const v=id=>(($("#"+id)||{}).value||"").trim(),d=S.ceDraft,a=S.alerts[d.aid],m=S.members[d.mid],o={};
+  const put=(k,val,orig)=>{if(val!==""&&String(val)!==String(orig==null?"":orig))o[k]=val};
+  put("name",v("cename"),m.name);if(v("cemis")!==String(m.mis||""))o.mis=v("cemis");put("role",v("cerole"),a.role);put("title",v("cetitle"),a.title);put("location",v("celoc"),a.location);
+  put("start",v("cestart"),a.start);put("dur",String(Math.max(1,parseInt(v("cedur"))||1)),a.dur);if(d.photo)o.photo=d.photo;return o}
+let ceT=null;
+function cePreview(){clearTimeout(ceT);ceT=setTimeout(async()=>{const d=S.ceDraft,box=$("#ceprev");if(!d||!box)return;const a=Object.assign({id:d.aid},S.alerts[d.aid]),m=Object.assign({id:d.mid},S.members[d.mid]),c=Object.assign({},(a.cand||{})[d.mid],{cardOverride:ceOverride()});
+  const cv=await drawCard(...cardParts(a,m,c));if(box.isConnected)box.innerHTML=`<img class="cardimg" src="${cv.toDataURL("image/png")}" alt="Pratinjau kartu">`},180)}
+async function ceSave(b,reset){const d=S.ceDraft;if(!d)return;let o={};
+  if(!reset){o=ceOverride();if(o.name!==undefined&&!o.name)return;
+    b.disabled=true;b.textContent="Menyimpan…";try{if(o.photo&&o.photo.startsWith("data:"))o.photo=await uploadPhoto(o.photo)}catch(e){b.disabled=false;b.textContent="Simpan kartu";const er=$("#ceerr");er.textContent="Foto gagal diunggah: "+(e.message||e);er.hidden=false;return}}
+  try{await write("update","alerts",d.aid,{cand:{[d.mid]:{cardOverride:o}}})}catch(e){b.disabled=false;b.textContent="Simpan kartu";return}
+  S.ceDraft=null;closeModal();toast(reset?"Kartu dikembalikan ke data asli":"Kartu diperbarui");if(S.cardCache)delete S.cardCache[d.aid+"|"+d.mid];render()}
 async function showCard(aid,mid){
   const a=Object.assign({id:aid},S.alerts[aid]),m=Object.assign({id:mid},S.members[mid]),c=(a.cand||{})[mid];if(!c||!S.members[mid])return;
   const txt=selectText(a,m,c),subj="Penugasan terkonfirmasi: "+a.code+" "+a.role;
   openModal("Kartu ID penugasan",`<div class="cardview"><div id="cardimg"><div class="skeleton" style="width:300px;height:473px"></div></div>
     <div style="display:flex;flex-direction:column;gap:14px;min-width:0"><div><p class="eyebrow">No. kartu</p><p class="mono" style="font-size:1.2rem;font-weight:600">${esc(c.cardNo)}</p></div>
     <div><h3>${esc(m.name)}</h3><p class="muted">${esc(a.role)} · ${esc(a.location)}<br>${fmtLong(a.start)} – ${fmtLong(endOf(a))} (${a.dur} hari)</p></div>
-    <div style="display:flex;flex-direction:column;gap:8px">${isCardOwner(mid)?`<button class="btn primary big" data-act="dlcard" data-a="${aid}" data-m="${mid}" id="dlbtn">${I.dl}Unduh kartu ID (PNG)</button><span class="muted" style="font-size:.8rem">Resolusi tinggi, siap dicetak atau disimpan di galeri HP.</span>`:`<p class="note">🔒 Kartu hanya bisa diunduh oleh pemiliknya${memberView()?"":` (${esc(m.name)}) dari Beranda anggota → Kartu ID saya`}.</p>`}
+    <div style="display:flex;flex-direction:column;gap:8px">${canDlCard(mid)?`<button class="btn primary big" data-act="dlcard" data-a="${aid}" data-m="${mid}" id="dlbtn">${I.dl}Unduh kartu ID (PNG)</button><span class="muted" style="font-size:.8rem">Resolusi tinggi, siap dicetak atau disimpan di galeri HP.</span>`:`<p class="note">🔒 Kartu hanya bisa diunduh oleh pemiliknya.</p>`}
+    ${S.isAdmin&&!memberView()?`<button class="btn" data-act="cardedit" data-a="${aid}" data-m="${mid}">${I.edit}Ubah kartu</button>${cardEdited(c)?`<span class="muted" style="font-size:.8rem">✏️ Kartu ini sudah diubah admin.</span>`:""}`:""}
     <div class="row" style="gap:8px" ${memberView()?"hidden":""}>${m.phone?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(waHref(m.phone,txt))}" data-act="sent" data-ch="wa" data-a="${aid}" data-m="${mid}">${I.wa}Kirim via WhatsApp</a>`:""}${m.email?`<a class="btn" target="_blank" rel="noopener" href="${esc(mailHref(m.email,subj,txt))}" data-act="sent" data-ch="email" data-a="${aid}" data-m="${mid}">${I.mail}Kirim via email</a>`:""}</div></div>
-    <p class="note" ${memberView()?"hidden":""}>Pesan WhatsApp/email mengarahkan anggota untuk mengunduh kartunya sendiri di aplikasi.</p>
+    <p class="note" ${memberView()?"hidden":""}>Anggota juga bisa mengunduh kartunya sendiri dari Beranda anggota → Kartu ID saya.</p>
     ${m.phone&&!memberView()?`<div class="copyline"><code>+${waNum(m.phone)}</code><button class="btn sm ghost" data-act="copytxt" data-t="+${waNum(m.phone)}">${I.copy}Salin nomor</button></div>`:""}</div></div>`,"",true);
-  const own=isCardOwner(mid),cv=await drawCard(a,m,c);S.lastCard=own?{cv,mid,name:`kartu-id-${c.cardNo}.png`}:null;
+  const own=canDlCard(mid),cv=await drawCard(...cardParts(a,m,c));S.lastCard=own?{cv,mid,name:`kartu-id-${c.cardNo}.png`}:null;
   const box=$("#cardimg");if(box){box.innerHTML=`<img ${noSave} src="${own?cv.toDataURL("image/png"):previewURL(cv)}" alt="Kartu penugasan ${esc(m.name)}">`}
   if(own&&!S.downloads){const b=$("#dlbtn");if(b){b.outerHTML=`<p class="note">Tekan lama gambar kartu lalu pilih Simpan gambar.</p>`}}
 }
@@ -1144,7 +1183,7 @@ document.addEventListener("click",async e=>{
       <div class="note" style="display:flex;flex-direction:column;gap:6px"><b style="color:var(--ink)">Membuka pendaftaran untuk relawan</b><span>Di menu <b>Share</b>, bagikan ke organisasi atau email relawan dengan akses yang bisa mengisi, lalu sebarkan tautannya lewat grup WhatsApp. Relawan perlu masuk dengan akun claude.ai.</span></div>
       <p class="muted" style="font-size:.82rem">Halaman ini tidak bisa mengubah akses berbagi sendiri. Pengaturan akses hanya ada di menu Share.</p>`,`<button class="btn primary" data-act="close">Mengerti</button>`);break;
     case"copyalert":copy(inviteText(a,null),"Teks alert");break;
-    case"dlcard2":{const am=S.alerts[aid],mm=S.members[mid];if(!am||!mm||!S.downloads)break;if(!isCardOwner(mid)){toast("Kartu hanya bisa diunduh oleh pemiliknya.");break}const c=(am.cand||{})[mid];const v=await cardURL(Object.assign({id:aid},am),Object.assign({id:mid},mm),c);v.cv.toBlob(async blob=>{try{await S.downloads.save({filename:`kartu-${c.cardNo}.png`,data:blob});toast("Kartu disimpan")}catch(err){if(err&&err.code!=="declined")toast("Kartu tidak bisa diunduh di sini.")}},"image/png");break}
+    case"dlcard2":{const am=S.alerts[aid],mm=S.members[mid];if(!am||!mm||!S.downloads)break;if(!canDlCard(mid)){toast("Kartu hanya bisa diunduh oleh pemiliknya atau admin.");break}const c=(am.cand||{})[mid];const v=await cardURL(Object.assign({id:aid},am),Object.assign({id:mid},mm),c);v.cv.toBlob(async blob=>{try{await S.downloads.save({filename:`kartu-${c.cardNo}.png`,data:blob});toast("Kartu disimpan")}catch(err){if(err&&err.code!=="declined")toast("Kartu tidak bisa diunduh di sini.")}},"image/png");break}
     case"asisten":$("#drawer").hidden=false;renderChat();setTimeout(()=>{const q=$("#askq");q&&q.focus()},30);break;
     case"chat-close":$("#drawer").hidden=true;break;
     case"sug":ask(b.textContent);break;
@@ -1176,6 +1215,9 @@ document.addEventListener("click",async e=>{
     case"rc-open":recapModal();break;
     case"rc-range":S.recap.from=b.dataset.f;S.recap.to=b.dataset.t;recapModal();break;
     case"rc-xlsx":exportRecap();break;
+    case"cardedit":cardEditModal(aid,mid);break;
+    case"cardedit-save":ceSave(b,false);break;
+    case"cardedit-reset":if(arm(b,"cer"+mid,"Tekan lagi untuk mengembalikan"))ceSave(b,true);break;
     case"inv-top":{const a=S.alerts[aid]&&Object.assign({id:aid},S.alerts[aid]);if(!a)break;const top=invitePool(a).filter(x=>x.r.score>0).slice(0,10);top.forEach(x=>S.inv.sel.add(x.m.id));render();toast(top.length?top.length+" anggota paling cocok dicentang. Tekan Masukkan ke daftar kandidat.":"Tidak ada anggota yang cocok.");break}
     case"invite":{const add={};S.inv.sel.forEach(id=>add[id]={state:"diundang",invitedAt:Date.now()});const n=S.inv.sel.size;S.inv.sel.clear();await write("update","alerts",aid,{cand:add}).catch(()=>{});toast(n+" anggota masuk daftar kandidat. Kirim alert lewat tombol Email/WhatsApp.");break}
     case"sent":{const k=b.dataset.ch==="wa"?"waAt":"emailAt";write("update","alerts",aid,{cand:{[mid]:{[k]:Date.now()}}}).catch(()=>{});break}
@@ -1195,7 +1237,7 @@ document.addEventListener("click",async e=>{
       await write("update","members",mid,{status:"tersedia"}).catch(()=>{});toast("Pilihan dibatalkan");break;
     case"uncand":{const doc=JSON.parse(JSON.stringify(a));const was=doc.cand&&doc.cand[mid];delete doc.cand[mid];await write("set","alerts",aid,doc).catch(()=>{});if(was&&was.state==="terpilih")await write("update","members",mid,{status:"tersedia"}).catch(()=>{});break}
     case"card":showCard(aid,mid);break;
-    case"dlcard":{if(!S.lastCard||!S.downloads)return;if(!isCardOwner(S.lastCard.mid)){toast("Kartu hanya bisa diunduh oleh pemiliknya.");return}S.lastCard.cv.toBlob(async blob=>{try{await S.downloads.save({filename:S.lastCard.name,data:blob});toast("Kartu disimpan")}catch(err){if(err&&err.code!=="declined")toast("Kartu tidak bisa diunduh di sini. Tekan lama gambar untuk menyimpan.")}},"image/png");break}
+    case"dlcard":{if(!S.lastCard||!S.downloads)return;if(!canDlCard(S.lastCard.mid)){toast("Kartu hanya bisa diunduh oleh pemiliknya atau admin.");return}S.lastCard.cv.toBlob(async blob=>{try{await S.downloads.save({filename:S.lastCard.name,data:blob});toast("Kartu disimpan")}catch(err){if(err&&err.code!=="declined")toast("Kartu tidak bisa diunduh di sini. Tekan lama gambar untuk menyimpan.")}},"image/png");break}
   }
 });
 document.addEventListener("input",e=>{
@@ -1209,6 +1251,8 @@ document.addEventListener("change",e=>{
   if(t.id==="fprov"){S.f.prov=t.value;render()}
   else if(t.id==="fstat"){S.f.status=t.value;render()}
   else if((t.id==="rcfrom"||t.id==="rcto")&&S.recap){if(t.value)S.recap[t.id==="rcfrom"?"from":"to"]=t.value;recapModal()}
+  else if(t.id==="cefile"&&S.ceDraft){const f=t.files[0];if(f)resizePhoto(f).then(d=>{S.ceDraft.photo=d;cePreview()}).catch(()=>toast("Foto tidak bisa dibaca."))}
+  else if(t.closest&&t.closest("#ceform"))cePreview();
   else if(t.id==="invrole"){S.inv.roleOnly=t.checked;render()}
   else if(t.id==="mchapk"){const o=ORIGINS.find(x=>x[0]===t.value);$("#mchap").placeholder=o[2];$("#mchapl").textContent=t.value==="pns"?"Nama perhimpunan":ORIG_FIXED[t.value]?"Keterangan (opsional)":"Nama markas"}
   else if(t.id==="akind"){const subs=t.value==="non_bencana"?NONB:EMERG;$("#aemerg").innerHTML=subs.map(r=>`<option>${esc(r)}</option>`).join("");$("#aemergl").textContent=t.value==="non_bencana"?"Jenis kegiatan":"Jenis bencana";$("#arole").innerHTML=roleOpts(t.value,"");$("#afocusf").hidden=t.value!=="non_bencana"}
@@ -1246,7 +1290,7 @@ const MCOLS={name:"name",email:"email",mis:"mis",phone:"phone",role:"role",level
 const ACOLS={code:"code",title:"title",emergency:"emergency",role:"role",location:"location",start:"start_date",dur:"dur",deadline:"deadline",slots:"slots",desc:"description",status:"status",kind:"kind",focus:"focus"};
 function memberRow(d){const o={};for(const k in MCOLS)if(d[k]!==undefined)o[MCOLS[k]]=d[k]==null?"":d[k];if(o.sheet_sig==="")o.sheet_sig=null;if(o.email!==undefined)o.email=String(o.email||"").toLowerCase()||null;return o}
 function alertRow(d){const o={};for(const k in ACOLS)if(d[k]!==undefined)o[ACOLS[k]]=d[k];if(d.announce!==undefined){o.announce_at=d.announce&&d.announce.at?isoT(d.announce.at):null;o.announce_note=d.announce&&d.announce.note||""}return o}
-function candRow(c){const o={};if(c.state!==undefined)o.state=c.state;if(c.self!==undefined)o.self_response=!!c.self;
+function candRow(c){const o={};if(c.state!==undefined)o.state=c.state;if(c.cardOverride!==undefined)o.card_override=c.cardOverride||{};if(c.self!==undefined)o.self_response=!!c.self;
   [["invitedAt","invited_at"],["answeredAt","answered_at"],["emailAt","email_at"],["waAt","wa_at"],["selectedAt","selected_at"]].forEach(([k,col])=>{if(c[k]!==undefined)o[col]=isoT(c[k])});
   if(c.answeredAt!==undefined&&c.self===undefined)o.self_response=false;
   if(c.cardNo!==undefined)o.card_no=c.cardNo||null;if(c.name!==undefined)o.name=c.name||null;if(c.thumb!==undefined)o.thumb=c.thumb||null;return o}
@@ -1305,7 +1349,7 @@ async function loadAll(){
   r.forEach(x=>{const mm=members[x.member_id];if(mm)mm.reports[x.alert_id]={summary:x.summary,metrics:x.metrics||{},cond:x.cond,issues:x.issues,recs:x.recs,seen:x.seen,at:msT(x.submitted_at)}});
   const alerts={};
   a.forEach(x=>{alerts[x.id]={kind:x.kind||"bencana",focus:x.focus||"",catCode:x.cat_code||"",seq:x.seq||0,code:x.code,title:x.title,emergency:x.emergency,role:x.role,location:x.location,start:x.start_date,dur:x.dur,deadline:x.deadline,slots:x.slots,desc:x.description,status:x.status,createdAt:msT(x.created_at),announce:x.announce_at?{at:msT(x.announce_at),note:x.announce_note}:null,cand:{}}});
-  c.forEach(x=>{const al=alerts[x.alert_id];if(!al)return;al.cand[x.member_id]={state:x.state,self:x.self_response,respAt:x.self_response?msT(x.answered_at):null,answeredAt:x.self_response?null:msT(x.answered_at),invitedAt:msT(x.invited_at),emailAt:msT(x.email_at),waAt:msT(x.wa_at),cardNo:x.card_no||"",selectedAt:msT(x.selected_at),name:x.name||"",thumb:x.thumb||""}});
+  c.forEach(x=>{const al=alerts[x.alert_id];if(!al)return;al.cand[x.member_id]={state:x.state,self:x.self_response,respAt:x.self_response?msT(x.answered_at):null,answeredAt:x.self_response?null:msT(x.answered_at),invitedAt:msT(x.invited_at),emailAt:msT(x.email_at),waAt:msT(x.wa_at),cardNo:x.card_no||"",cardOverride:x.card_override||{},selectedAt:msT(x.selected_at),name:x.name||"",thumb:x.thumb||""}});
   S.members=members;S.alerts=alerts;
   const app=s.find(x=>x.key==="app"),sh=s.find(x=>x.key==="sheet");
   const ik=s.find(x=>x.key==="intake");
@@ -1973,5 +2017,7 @@ document.addEventListener("change", e => {
 });
 // Rekap per jenis: ingat kelompok yang sedang dibuka saat periode diubah.
 document.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("rcg") && S.recap) S.recap.open[d.dataset.cat] = d.open; }, true);
+// Ubah kartu ID penugasan: pratinjau langsung saat mengetik.
+document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#ceform") && e.target.type !== "file" && typeof cePreview === "function") cePreview(); });
 
 boot();

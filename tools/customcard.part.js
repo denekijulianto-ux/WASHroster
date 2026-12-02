@@ -102,3 +102,5 @@ document.addEventListener("change", e => {
 });
 // Rekap per jenis: ingat kelompok yang sedang dibuka saat periode diubah.
 document.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("rcg") && S.recap) S.recap.open[d.dataset.cat] = d.open; }, true);
+// Ubah kartu ID penugasan: pratinjau langsung saat mengetik.
+document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#ceform") && e.target.type !== "file" && typeof cePreview === "function") cePreview(); });
