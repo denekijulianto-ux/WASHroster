@@ -16,6 +16,8 @@ const ROLES=["Koordinator WASH","Suplai Air Bersih","Sanitasi & Limbah","Promosi
 const LEVELS=["Relawan (KSR/TSR)","Staf PMI","Pengurus PMI","Team Leader"];
 const KINDS={bencana:"Bencana",non_bencana:"Non bencana"};
 const NONB=["Pelatihan","Workshop","Simulasi","Asesmen/Survei","Fasilitasi kegiatan","Lainnya"];
+const CAT_CODE={"banjir":"BJR","gempa bumi":"GMP","tsunami":"TSN","erupsi gunung api":"ERP","tanah longsor":"LGS","kekeringan":"KKR","kebakaran":"KBR","wabah penyakit":"WBH","pengungsian":"PGS","pelatihan":"PLT","workshop":"WSP","simulasi":"SML","asesmen/survei":"ASM","fasilitasi kegiatan":"FSL"};
+function catCodeOf(a){if(a&&a.catCode)return a.catCode;const k=String((a&&a.emergency)||"").toLowerCase();if(CAT_CODE[k])return CAT_CODE[k];if(k==="lainnya")return kindOf(a)==="non_bencana"?"LNB":"LBN";const t=String((a&&a.emergency)||"").replace(/[^A-Za-z]/g,"").slice(0,3).toUpperCase();return t||(kindOf(a)==="non_bencana"?"NBN":"BNC")}
 const kindOf=a=>a&&a.kind==="non_bencana"?"non_bencana":"bencana";
 const subLabel=a=>kindOf(a)==="non_bencana"?"Jenis kegiatan":"Jenis bencana";
 const NB_POS=["Fasilitator","Peserta","Narasumber/Pembicara","Panitia/Penyelenggara","Asesor","Moderator","Notulis/Dokumentasi","Lainnya"];
@@ -412,9 +414,9 @@ function vAlertTab(){
   const list=as.filter(a=>f==="semua"||a.status===f).filter(a=>!S.fe||a.emergency===S.fe);
   const lrow=(act,v,on,code,label,n)=>`<button class="lrow ${on?"on":""}" data-act="${act}" data-v="${esc(v)}">${code}<span>${label}</span><span class="c">${n}</span></button>`;
   const ems=[...new Set(as.map(a=>a.emergency).filter(Boolean))];
-  const l=`<div class="lsec"><span class="lbl-up">Alat</span><div class="tools"><button class="tool primary" data-act="new-alert" style="grid-column:1/-1">${I.plus}Buat alert penugasan</button></div></div>
+  const l=`<div class="lsec"><span class="lbl-up">Alat</span><div class="tools"><button class="tool primary" data-act="new-alert" style="grid-column:1/-1">${I.plus}Buat alert penugasan</button><button class="tool" data-act="rc-open" style="grid-column:1/-1">${I.sheet}Rekap per jenis</button></div></div>
    <div class="lsec"><span class="lbl-up">Status alert</span>${[["terbuka","Terbuka","red"],["terisi","Terisi","ok"],["ditutup","Ditutup","off"],["semua","Semua","teal"]].map(([k,l2,c])=>lrow("af",k,f===k,`<span class="code ${c}">${k.slice(0,3).toUpperCase()}</span>`,l2,cnt(k))).join("")}</div>
-   ${ems.length?`<div class="lsec"><span class="lbl-up">Jenis bencana</span>${lrow("fe","",!S.fe,`<span class="code teal">ALL</span>`,"Semua jenis",as.length)}${ems.map(e=>lrow("fe",e,S.fe===e,`<span class="code">${esc(e.slice(0,3).toUpperCase())}</span>`,esc(e),as.filter(a=>a.emergency===e).length)).join("")}</div>`:""}`;
+   ${ems.length?`<div class="lsec"><span class="lbl-up">Jenis penugasan</span>${lrow("fe","",!S.fe,`<span class="code teal">ALL</span>`,"Semua jenis",as.length)}${ems.map(e=>{const x=as.find(a=>a.emergency===e);return lrow("fe",e,S.fe===e,`<span class="code ${kindOf(x)==="bencana"?"red":""}">${esc(catCodeOf(x))}</span>`,esc(e),as.filter(a=>a.emergency===e).length)}).join("")}</div>`:""}`;
   const sel=S.selAlert&&S.alerts[S.selAlert]?Object.assign({id:S.selAlert},S.alerts[S.selAlert]):null;
   const c=`<div class="chead"><div><h1>Alert penugasan</h1><p>Setiap alert berisi posisi, lokasi, tanggal mulai, dan durasi. Undang anggota dan pilih yang berangkat di tahap 3.</p></div><button class="btn primary" data-act="new-alert">${I.plus}Buat alert</button></div>
    ${list.length?`<div class="alerts">${list.map(a=>alertCard(a,sel&&sel.id===a.id)).join("")}</div>`:as.length?`<p class="muted">Tidak ada alert di kategori ini.</p>`:`<div class="empty"><h3>Belum ada alert</h3><p>Buat alert saat ada kebutuhan personel WASH di lokasi bencana. Setelah itu undang anggota roster lewat email dan WhatsApp.</p><button class="btn primary" data-act="new-alert">${I.plus}Buat alert pertama</button></div>`}`;
@@ -927,6 +929,32 @@ async function exportCandidates(aid){
   XLSX.utils.book_append_sheet(wb,sheet(applied),"Pelamar");XLSX.utils.book_append_sheet(wb,sheet(all),"Semua kandidat");XLSX.utils.book_append_sheet(wb,wi,"Info alert");
   const out=XLSX.write(wb,{bookType:"xlsx",type:"array"}),safe=(a.code+"-"+a.role).replace(/[^A-Za-z0-9-]+/g,"-").replace(/-+/g,"-");
   try{await S.downloads.save({filename:`kandidat-${safe}-${today()}.xlsx`,data:new Uint8Array(out)});toast(`Daftar kandidat diunduh: ${applied.length} pelamar, ${all.length} kandidat`)}catch(e){if(e&&e.code!=="declined")toast("File tidak bisa diunduh di tampilan ini.")}}
+/* ---- Rekap penugasan per jenis (periode) ---- */
+function recapData(from,to){
+  const as=alerts().filter(a=>a.start&&a.start>=from&&a.start<=to);const by={};
+  as.forEach(a=>{const k=catCodeOf(a),o=by[k]||(by[k]={cat:k,label:a.emergency||KINDS[kindOf(a)],kind:kindOf(a),list:[]});
+    const sel=cands(a).filter(c=>c.state==="terpilih").map(c=>({mid:c.mid,name:(S.members[c.mid]&&S.members[c.mid].name)||c.name||"Anggota roster",cardNo:c.cardNo||""}));
+    o.list.push({a,sel})});
+  const groups=Object.values(by).map(g=>Object.assign(g,{list:g.list.sort((x,y)=>(x.a.code||"").localeCompare(y.a.code||"")),people:new Set(g.list.flatMap(x=>x.sel.map(s=>s.mid))).size,slots:g.list.reduce((t,x)=>t+x.sel.length,0)}))
+    .sort((x,y)=>(x.kind===y.kind?0:x.kind==="bencana"?-1:1)||y.list.length-x.list.length||x.label.localeCompare(y.label));
+  return {groups,total:as.length,people:new Set(groups.flatMap(g=>g.list.flatMap(x=>x.sel.map(s=>s.mid)))).size,slots:groups.reduce((t,g)=>t+g.slots,0)}}
+function recapModal(){
+  if(!S.isAdmin)return toast("Khusus Mode Admin.");
+  const y=today().slice(0,4);S.recap=S.recap||{from:y+"-01-01",to:y+"-12-31",open:{}};const R=S.recap,d=recapData(R.from,R.to);
+  openModal("Rekap penugasan per jenis",`<div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap">
+      <div class="field"><label for="rcfrom">Dari tanggal</label><input class="input" type="date" id="rcfrom" value="${esc(R.from)}"></div>
+      <div class="field"><label for="rcto">Sampai tanggal</label><input class="input" type="date" id="rcto" value="${esc(R.to)}"></div>
+      <div class="row" style="gap:6px">${[["Tahun ini",y+"-01-01",y+"-12-31"],["Tahun lalu",(y-1)+"-01-01",(y-1)+"-12-31"],["Semua","2000-01-01","2100-12-31"]].map(([l,f,t])=>`<button class="btn sm ${R.from===f&&R.to===t?"primary":""}" data-act="rc-range" data-f="${f}" data-t="${t}">${l}</button>`).join("")}</div></div>
+    <p class="muted" style="font-size:.8rem;margin:0">Dihitung dari tanggal mulai penugasan. Kode penugasan berurutan per jenis, mis. WASH-PLT-${y}-003 = pelatihan ke-3 tahun ${y}.</p>
+    <div class="stiles" style="grid-template-columns:repeat(3,1fr)"><div class="stile"><b>${d.total}</b><span>Penugasan</span></div><div class="stile"><b>${d.people}</b><span>Orang ditugaskan</span></div><div class="stile"><b>${d.slots}</b><span>Total penempatan</span></div></div>
+    ${d.groups.length?`<div class="rcl">${d.groups.map(g=>`<details class="rcg" ${R.open[g.cat]?"open":""} data-cat="${g.cat}"><summary><span class="code ${g.kind==="bencana"?"red":"teal"}">${g.cat}</span><span class="rcn"><b>${esc(g.label)}</b><small class="muted">${KINDS[g.kind]}</small></span><span class="rcs"><b>${g.list.length}×</b><small class="muted">${g.people} orang</small></span></summary>
+      <div class="rcitems">${g.list.map(({a,sel})=>`<div class="rci"><div class="spread"><span><span class="mono" style="font-weight:600">${esc(a.code)}</span> · ${esc(a.role)} — ${esc(a.title)}</span>${pill(ASTAT,a.status)}</div><small class="muted">${esc(a.location)} · ${fmt(a.start)} – ${fmt(endOf(a))} (${a.dur} hari)</small>
+        <div class="rcp">${sel.length?sel.map(x=>`<span class="pill teal">${esc(x.name)}${x.cardNo?` · <span class="mono">${esc(x.cardNo)}</span>`:""}</span>`).join(""):`<span class="muted" style="font-size:.8rem">Belum ada yang terpilih</span>`}</div></div>`).join("")}</div></details>`).join("")}</div>`:`<p class="muted">Tidak ada penugasan pada periode ini.</p>`}`,
+    `${S.downloads&&window.XLSX&&d.total?`<button class="btn" data-act="rc-xlsx" style="margin-right:auto">${I.dl}Ekspor .xlsx</button>`:""}<button class="btn primary" data-act="close">Tutup</button>`,true)}
+function exportRecap(){const R=S.recap,d=recapData(R.from,R.to);
+  const sum=d.groups.map(g=>({"Kode jenis":g.cat,"Jenis":g.label,"Kategori":KINDS[g.kind],"Jumlah penugasan":g.list.length,"Orang ditugaskan":g.people,"Total penempatan":g.slots,"Kode penugasan":g.list.map(x=>x.a.code).join(", ")}));
+  const det=[];d.groups.forEach(g=>g.list.forEach(({a,sel})=>{(sel.length?sel:[null]).forEach(x=>det.push({"Kode jenis":g.cat,"Jenis":g.label,"Kode penugasan":a.code,"Posisi":a.role,"Operasi/kegiatan":a.title,"Lokasi":a.location,"Mulai":a.start,"Selesai":endOf(a),"Durasi (hari)":a.dur,"Status alert":(ASTAT[a.status]||[a.status])[0],"Nama":x?x.name:"","No. kartu":x?x.cardNo:""}))}));
+  saveXlsx(`rekap-penugasan-${R.from}_${R.to}.xlsx`,[["Ringkasan",sum.length?sum:[{"Keterangan":"Tidak ada data"}]],["Rincian",det.length?det:[{"Keterangan":"Tidak ada data"}]]])}
 async function saveXlsx(name,sheets){
   if(!S.downloads||!window.XLSX)return toast("Unduhan tidak tersedia di tampilan ini.");
   const wb=XLSX.utils.book_new();sheets.forEach(([n,rows])=>XLSX.utils.book_append_sheet(wb,Array.isArray(rows[0])?XLSX.utils.aoa_to_sheet(rows):XLSX.utils.json_to_sheet(rows),n));
@@ -961,9 +989,9 @@ async function saveAlert(id){
   if(f.deadline>f.start){err.textContent="Batas konfirmasi harus sebelum atau sama dengan tanggal mulai.";err.hidden=false;return}
   closeModal();
   if(id){await write("update","alerts",id,f).catch(()=>{});toast("Alert diperbarui");return}
-  const yr=f.start.slice(0,4),n=alerts().filter(a=>(a.code||"").includes("-"+yr+"-")).length+1;
+  const yr=f.start.slice(0,4),cat=catCodeOf(f),n=Math.max(0,...alerts().filter(a=>catCodeOf(a)===cat&&String(a.start||"").slice(0,4)===yr).map(a=>a.seq||parseInt(String(a.code||"").split("-").pop())||0))+1;
   const nid=newId();
-  const doc=Object.assign(f,{code:`WASH-${yr}-${String(n).padStart(3,"0")}`,status:"terbuka",cand:{},createdAt:Date.now()});
+  const doc=Object.assign(f,{code:`WASH-${cat}-${yr}-${String(n).padStart(3,"0")}`,status:"terbuka",cand:{},createdAt:Date.now()});
   try{await write("set","alerts",nid,doc);S.inv.sel.clear();location.hash="alert-"+nid;toast("Alert terbit.");if(typeof broadcastModal==="function")setTimeout(()=>broadcastModal("alert",nid),700)}catch(e){}
 }
 
@@ -1145,6 +1173,9 @@ document.addEventListener("click",async e=>{
     case"unseed":if(arm(b,"us","Tekan lagi untuk menghapus"))unseed();break;
     case"rec-inv":{if(!a)break;const nm=(S.members[mid]||{}).name||"Anggota";await write("update","alerts",aid,{cand:{[mid]:{state:"diundang",invitedAt:Date.now()}}}).catch(()=>{});toast(nm+" diundang ke "+a.code+". Kirim alert lewat Email/WA di Seleksi kandidat.");break}
     case"cand-xlsx":exportCandidates(aid);break;
+    case"rc-open":recapModal();break;
+    case"rc-range":S.recap.from=b.dataset.f;S.recap.to=b.dataset.t;recapModal();break;
+    case"rc-xlsx":exportRecap();break;
     case"inv-top":{const a=S.alerts[aid]&&Object.assign({id:aid},S.alerts[aid]);if(!a)break;const top=invitePool(a).filter(x=>x.r.score>0).slice(0,10);top.forEach(x=>S.inv.sel.add(x.m.id));render();toast(top.length?top.length+" anggota paling cocok dicentang. Tekan Masukkan ke daftar kandidat.":"Tidak ada anggota yang cocok.");break}
     case"invite":{const add={};S.inv.sel.forEach(id=>add[id]={state:"diundang",invitedAt:Date.now()});const n=S.inv.sel.size;S.inv.sel.clear();await write("update","alerts",aid,{cand:add}).catch(()=>{});toast(n+" anggota masuk daftar kandidat. Kirim alert lewat tombol Email/WhatsApp.");break}
     case"sent":{const k=b.dataset.ch==="wa"?"waAt":"emailAt";write("update","alerts",aid,{cand:{[mid]:{[k]:Date.now()}}}).catch(()=>{});break}
@@ -1177,6 +1208,7 @@ document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="fprov"){S.f.prov=t.value;render()}
   else if(t.id==="fstat"){S.f.status=t.value;render()}
+  else if((t.id==="rcfrom"||t.id==="rcto")&&S.recap){if(t.value)S.recap[t.id==="rcfrom"?"from":"to"]=t.value;recapModal()}
   else if(t.id==="invrole"){S.inv.roleOnly=t.checked;render()}
   else if(t.id==="mchapk"){const o=ORIGINS.find(x=>x[0]===t.value);$("#mchap").placeholder=o[2];$("#mchapl").textContent=t.value==="pns"?"Nama perhimpunan":ORIG_FIXED[t.value]?"Keterangan (opsional)":"Nama markas"}
   else if(t.id==="akind"){const subs=t.value==="non_bencana"?NONB:EMERG;$("#aemerg").innerHTML=subs.map(r=>`<option>${esc(r)}</option>`).join("");$("#aemergl").textContent=t.value==="non_bencana"?"Jenis kegiatan":"Jenis bencana";$("#arole").innerHTML=roleOpts(t.value,"");$("#afocusf").hidden=t.value!=="non_bencana"}
@@ -1272,7 +1304,7 @@ async function loadAll(){
   m.forEach(x=>{members[x.id]={name:x.name,email:x.email||"",phone:x.phone,role:x.role,level:x.level,province:x.province,chapter:x.chapter,skills:x.skills,lang:x.lang,mis:x.mis||"",extra:x.extra||{},status:x.status,photo:x.photo,source:x.source,account:!!x.user_id,hasPassword:!!x.has_password,sheetSig:x.sheet_sig,createdAt:msT(x.created_at),reports:{}};if(x.user_id===me)myId=x.id});
   r.forEach(x=>{const mm=members[x.member_id];if(mm)mm.reports[x.alert_id]={summary:x.summary,metrics:x.metrics||{},cond:x.cond,issues:x.issues,recs:x.recs,seen:x.seen,at:msT(x.submitted_at)}});
   const alerts={};
-  a.forEach(x=>{alerts[x.id]={kind:x.kind||"bencana",focus:x.focus||"",code:x.code,title:x.title,emergency:x.emergency,role:x.role,location:x.location,start:x.start_date,dur:x.dur,deadline:x.deadline,slots:x.slots,desc:x.description,status:x.status,createdAt:msT(x.created_at),announce:x.announce_at?{at:msT(x.announce_at),note:x.announce_note}:null,cand:{}}});
+  a.forEach(x=>{alerts[x.id]={kind:x.kind||"bencana",focus:x.focus||"",catCode:x.cat_code||"",seq:x.seq||0,code:x.code,title:x.title,emergency:x.emergency,role:x.role,location:x.location,start:x.start_date,dur:x.dur,deadline:x.deadline,slots:x.slots,desc:x.description,status:x.status,createdAt:msT(x.created_at),announce:x.announce_at?{at:msT(x.announce_at),note:x.announce_note}:null,cand:{}}});
   c.forEach(x=>{const al=alerts[x.alert_id];if(!al)return;al.cand[x.member_id]={state:x.state,self:x.self_response,respAt:x.self_response?msT(x.answered_at):null,answeredAt:x.self_response?null:msT(x.answered_at),invitedAt:msT(x.invited_at),emailAt:msT(x.email_at),waAt:msT(x.wa_at),cardNo:x.card_no||"",selectedAt:msT(x.selected_at),name:x.name||"",thumb:x.thumb||""}});
   S.members=members;S.alerts=alerts;
   const app=s.find(x=>x.key==="app"),sh=s.find(x=>x.key==="sheet");
@@ -1939,5 +1971,7 @@ document.addEventListener("change", e => {
   else if (t.id === "ccfile") { const f = t.files[0]; if (!f) return; resizePhoto(f).then(d => { S.ccDraft.photo = d; ccPreview(); }).catch(() => toast("Foto tidak bisa dibaca. Coba file JPG atau PNG.")); }
   else if (t.closest && t.closest("#ccform")) ccPreview();
 });
+// Rekap per jenis: ingat kelompok yang sedang dibuka saat periode diubah.
+document.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("rcg") && S.recap) S.recap.open[d.dataset.cat] = d.open; }, true);
 
 boot();

@@ -217,6 +217,27 @@ const OUT = process.env.SHOTS || "/tmp";
     const first = await p.$eval(".clist .crow .cid b", x => x.textContent); if (first !== "Fasil Ahli") throw new Error("candidate table first: " + first);
     await shot("09-relevance");
   });
+  await step("alert codes are numbered per type; recap per type and period", async () => {
+    const codes = await p.evaluate(() => Object.fromEntries(window.__mockdb.alerts.map(a => [a.title, a.code])));
+    const yr = new Date().toISOString().slice(0, 4);
+    if (codes["Tanggap Darurat Banjir Demak"] !== `WASH-BJR-${yr}-001`) throw new Error("banjir code: " + codes["Tanggap Darurat Banjir Demak"]);
+    if (codes["Pelatihan PHAST Jateng"] !== `WASH-PLT-${yr}-001`) throw new Error("pelatihan code: " + codes["Pelatihan PHAST Jateng"]);
+    await p.click(".tab:has-text('Beranda')"); await p.click("#tbar [data-act=new-alert]");
+    await p.selectOption("#akind", "non_bencana"); await p.selectOption("#aemerg", "Pelatihan"); await p.fill("#atitle", "Pelatihan PHAST Jatim"); await p.selectOption("#arole", "Fasilitator");
+    await p.fill("#aloc", "Surabaya, Jawa Timur"); await p.fill("#astart", t); await p.fill("#adead", t);
+    await p.click("[data-act=save-alert]"); await p.waitForTimeout(800); if (await p.locator("#modal [data-act=close]").count()) await p.click("#modal [data-act=close]");
+    const c2 = await p.evaluate(() => window.__mockdb.alerts.find(a => a.title === "Pelatihan PHAST Jatim").code);
+    if (c2 !== `WASH-PLT-${yr}-002`) throw new Error("second pelatihan code: " + c2);
+    await p.click(".tab:has-text('Alert Penugasan')"); await p.click("[data-act=rc-open]"); await p.waitForSelector(".rcg");
+    const plt = await p.$eval(".rcg[data-cat=PLT] .rcs b", x => x.textContent); if (plt !== "2×") throw new Error("PLT count: " + plt);
+    await p.click(".rcg[data-cat=PLT] summary"); await p.waitForSelector(`.rcg[data-cat=PLT] >> text=WASH-PLT-${yr}-002`); await p.waitForSelector(".rcg[data-cat=PLT] >> text=Belum ada yang terpilih");
+    if (!(await p.locator(".rcg[data-cat=BJR] >> text=Wulan Pratiwi").count())) { await p.click(".rcg[data-cat=BJR] summary"); await p.waitForSelector(".rcg[data-cat=BJR] >> text=Wulan Pratiwi"); }
+    await p.click("[data-act=rc-range][data-f='2000-01-01']"); await p.waitForSelector(".rcg[data-cat=PLT][open]");
+    await shot("14-recap");
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 6000 }), p.click("[data-act=rc-xlsx]")]);
+    if (!/^rekap-penugasan-.*\.xlsx$/.test(dl.suggestedFilename())) throw new Error("recap file: " + dl.suggestedFilename());
+    await p.click("#modal [data-act=close]");
+  });
   await step("admin downloads the candidate list of an alert (.xlsx)", async () => {
     const al = await p.evaluate(() => window.__mockdb.alerts.find(x => x.title === "Tanggap Darurat Banjir Demak"));
     await p.goto(URL + "#seleksi-" + al.id); await p.waitForSelector("[data-act=cand-xlsx]");

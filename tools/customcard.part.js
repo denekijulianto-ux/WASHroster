@@ -100,3 +100,5 @@ document.addEventListener("change", e => {
   else if (t.id === "ccfile") { const f = t.files[0]; if (!f) return; resizePhoto(f).then(d => { S.ccDraft.photo = d; ccPreview(); }).catch(() => toast("Foto tidak bisa dibaca. Coba file JPG atau PNG.")); }
   else if (t.closest && t.closest("#ccform")) ccPreview();
 });
+// Rekap per jenis: ingat kelompok yang sedang dibuka saat periode diubah.
+document.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("rcg") && S.recap) S.recap.open[d.dataset.cat] = d.open; }, true);
