@@ -69,6 +69,11 @@ a{color:var(--teal)}
 .ccgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(240px,300px);gap:18px;align-items:start}
 .ccprev{position:sticky;top:0;display:flex;flex-direction:column;gap:8px}.ccprev img{width:100%;border-radius:14px;box-shadow:0 8px 22px -12px rgba(16,40,80,.45)}
 @media (max-width:760px){.ccgrid{grid-template-columns:1fr}.ccprev{position:static;max-width:300px;margin:0 auto}}
+.cvulist{display:flex;flex-direction:column;gap:10px}
+.cvurow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}.cvurow.same{opacity:.6}
+.cvuchk{display:flex;align-items:center;gap:8px;font-size:.9rem}
+.cvucols{display:grid;grid-template-columns:1fr 1.3fr;gap:12px}.cvucur .pre{font-size:.82rem;color:var(--muted);max-height:140px;overflow:auto}
+@media (max-width:700px){.cvucols{grid-template-columns:1fr}}
 .ann-prep{margin:0;font-size:.86rem;line-height:1.55;padding:10px 12px;border-radius:10px;background:var(--teal-soft);color:var(--ink)}
 .ann-yes{background:var(--teal-soft);color:var(--teal);font-weight:600;border-radius:8px;padding:8px 10px;font-size:.88rem}
 .annlist{display:flex;flex-wrap:wrap;gap:8px}
@@ -561,6 +566,7 @@ const KINDS={bencana:"Bencana",non_bencana:"Non bencana"};
 const NONB=["Pelatihan","Workshop","Simulasi","Asesmen/Survei","Fasilitasi kegiatan","Lainnya"];
 const CAT_CODE={"banjir":"BJR","gempa bumi":"GMP","tsunami":"TSN","erupsi gunung api":"ERP","tanah longsor":"LGS","kekeringan":"KKR","kebakaran":"KBR","wabah penyakit":"WBH","pengungsian":"PGS","pelatihan":"PLT","workshop":"WSP","simulasi":"SML","asesmen/survei":"ASM","fasilitasi kegiatan":"FSL"};
 function catCodeOf(a){if(a&&a.catCode)return a.catCode;const k=String((a&&a.emergency)||"").toLowerCase();if(CAT_CODE[k])return CAT_CODE[k];if(k==="lainnya")return kindOf(a)==="non_bencana"?"LNB":"LBN";const t=String((a&&a.emergency)||"").replace(/[^A-Za-z]/g,"").slice(0,3).toUpperCase();return t||(kindOf(a)==="non_bencana"?"NBN":"BNC")}
+function mx(m){const X=Object.assign({},(m&&m.extra)||{}),C=(m&&m.cvData)||{};Object.keys(C).forEach(k=>{if(!["updatedAt","source","file"].includes(k)&&C[k]!==""&&C[k]!=null)X[k]=C[k]});return X}
 const kindOf=a=>a&&a.kind==="non_bencana"?"non_bencana":"bencana";
 const subLabel=a=>kindOf(a)==="non_bencana"?"Jenis kegiatan":"Jenis bencana";
 const NB_POS=["Fasilitator","Peserta","Narasumber/Pembicara","Panitia/Penyelenggara","Asesor","Moderator","Notulis/Dokumentasi","Lainnya"];
@@ -909,7 +915,7 @@ function memberInspector(){
   if(!m)return ihint("Pilih anggota di tabel untuk melihat detail, kontak, dan riwayat penugasannya.")+regSummary();
   const hist=[];alerts().forEach(a=>{const c=cands(a).find(c=>c.mid===id);if(c)hist.push({a,c})});
   return `<div class="isec"><div class="row" style="align-items:flex-start;gap:14px;flex-wrap:nowrap">${av(m,"lg")}<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div class="row" style="gap:6px">${pill(MSTAT,m.status)}${pill(SRC,srcOf(m))}${sampleTag(m)}</div><h2>${esc(m.name)}</h2><p class="muted" style="font-size:.86rem">${esc(m.role)}<br>${esc(m.level||"")}</p></div></div>
-   <div class="row" style="gap:6px"><button class="btn sm primary" data-act="cv-open" data-m="${id}">${I.dl}Cetak CV</button><button class="btn sm" data-act="edit-member" data-m="${id}">${I.edit}Ubah</button><button class="btn sm ghost danger" data-act="del-member" data-m="${id}">Hapus</button></div>${m.account?`<div class="row" style="gap:6px;align-items:center"><span class="muted" style="font-size:.8rem">${m.hasPassword?"Sudah memakai password.":"Belum membuat password."}</span>${m.hasPassword?`<button class="btn sm" data-act="reset-login" data-m="${id}">Reset akses login</button>`:""}</div>`:""}</div>
+   <div class="row" style="gap:6px"><button class="btn sm primary" data-act="cv-open" data-m="${id}">${I.dl}Cetak CV</button><button class="btn sm" data-act="cvu-open" data-m="${id}">${I.up}Upload CV</button><button class="btn sm" data-act="edit-member" data-m="${id}">${I.edit}Ubah</button><button class="btn sm ghost danger" data-act="del-member" data-m="${id}">Hapus</button></div>${m.account?`<div class="row" style="gap:6px;align-items:center"><span class="muted" style="font-size:.8rem">${m.hasPassword?"Sudah memakai password.":"Belum membuat password."}</span>${m.hasPassword?`<button class="btn sm" data-act="reset-login" data-m="${id}">Reset akses login</button>`:""}</div>`:""}</div>
    <div class="isec"><span class="lbl-up">Ringkasan profil</span>${memberSummary(m)}</div>
    ${(()=>{const ms=matchesFor(m);return ms.length?`<div class="isec"><span class="lbl-up">Kecocokan dengan penugasan tersedia (${ms.length})</span>${ms.map(x=>recRow(m,x.a,x.r,true)).join("")}</div>`:`<div class="isec"><span class="lbl-up">Kecocokan dengan penugasan</span><p class="muted" style="font-size:.86rem">Belum ada alert terbuka. Kecocokan muncul otomatis saat ada alert baru.</p></div>`})()}
    <div class="isec"><span class="lbl-up">Kontak</span>${m.phone?`<div class="copyline"><span style="width:16px;color:#128C4A;display:inline-flex">${I.wa}</span><code>+${waNum(m.phone)}</code><button class="btn sm ghost" data-act="copytxt" data-t="+${waNum(m.phone)}">${I.copy}</button></div>`:""}${m.email?`<div class="copyline"><span style="width:16px;display:inline-flex">${I.mail}</span><code>${esc(m.email)}</code><button class="btn sm ghost" data-act="copytxt" data-t="${esc(m.email)}">${I.copy}</button></div>`:""}${!m.phone&&!m.email?`<p class="muted">Belum ada kontak.</p>`:""}</div>
@@ -979,7 +985,7 @@ const ATTEND_RX=/(pelatihan|diklat|training|kursus|sertifikasi|workshop|seminar|
 const TEACH_ROLES=["Fasilitator","Narasumber/Pembicara","Asesor","Moderator"];
 const washCache=new Map();
 function washProfile(m){
-  const X=m.extra||{},train=[m.skills,X.trainings,X.certs,X.skills_extra].filter(Boolean).join("\n"),act=[X.activity,X.contribution,X.experience].filter(Boolean).join("\n");
+  const X=mx(m),train=[m.skills,X.trainings,X.certs,X.skills_extra].filter(Boolean).join("\n"),act=[X.activity,X.contribution,X.experience,X.field_history].filter(Boolean).join("\n");
   const sig=train+"\u0001"+act,hit=washCache.get(m.id);if(hit&&hit.sig===sig)return hit.r;
   const r={resp:[],teach:[],train:[],act:[],nonTeach:[],nonResp:[]},seen=new Set();
   const seg=(t,src)=>String(t||"").split(src==="train"?/\n+|[;,•·]+|(?<=[.!?])\s+/:/\n+|(?<=[.;!?])\s+|\s*[•·]\s*/).map(x=>x.trim().replace(/^[-*\d.)\s]+/,"")).filter(x=>x.length>2).forEach(x=>{
@@ -1019,7 +1025,7 @@ function relevance(m,a){
     else{const topic=(a.title||"").toLowerCase().replace(/^(pelatihan|workshop|simulasi)\s+/,"").split(" ")[0];if(topic&&topic.length>3&&w.train.some(t=>t.toLowerCase().includes(topic))){sc-=10;why.push("Mungkin sudah pernah ikut")}}
     sc+=minor(w.act,"Kegiatan WASH",4,8);
   }else{
-    const X=m.extra||{},txt=[m.skills,X.activity,X.contribution,X.skills_extra].filter(Boolean).join(" ").toLowerCase();
+    const X=mx(m),txt=[m.skills,X.activity,X.contribution,X.skills_extra].filter(Boolean).join(" ").toLowerCase();
     const ph=(NB_KW[a.role]||[]).filter(k=>kwHit(txt,k));if(ph.length){sc+=Math.min(20,ph.length*7);why.push("Cocok "+a.role.toLowerCase()+": "+ph.slice(0,3).join(", "))}
     sc+=minor(w.train.concat(w.act,w.resp,w.teach),"Pengalaman WASH",4,8);
   }
@@ -1041,16 +1047,16 @@ const openAlerts=()=>alerts().filter(a=>a.status==="terbuka"&&(!a.deadline||a.de
 function matchesFor(m){return openAlerts().map(a=>({a,r:relevance(m,a),c:(a.cand||{})[m.id]})).sort((x,y)=>y.r.score-x.r.score)}
 function recommendFor(a,n){const cm=a.cand||{};return members().filter(m=>!cm[m.id]&&m.status!=="ditugaskan").map(m=>({m,r:relevance(m,a)})).filter(x=>x.r.score>0).sort((x,y)=>y.r.score-x.r.score||x.m.name.localeCompare(y.m.name)).slice(0,n||5)}
 const FIELD_RX=/(gempa|banjir|tsunami|erupsi|longsor|kebakaran|kekeringan|pengungsi|bencana|covid|pandemi|semeru|merapi|palu|cianjur|lombok|sulteng|ditugaskan|penugasan|bertugas|diberangkatkan|tanggap darurat|\btdb\b|respon|posko|huntara|deploy)/i;
-function fieldHistory(X){const src=[X.activity,X.contribution,X.experience].filter(Boolean).join("\n");if(!src)return[];
-  const seen=new Set();return src.split(/(?<=[.!?;])\s+|\n+/).map(t=>t.trim().replace(/^[-•*\d.)\s]+/,"")).filter(t=>t.length>12&&FIELD_RX.test(t)).filter(t=>{const k=t.toLowerCase().slice(0,60);if(seen.has(k))return false;seen.add(k);return true}).slice(0,4).map(t=>t.length>220?t.slice(0,217)+"…":t)}
+function fieldHistory(X){const own=String(X.field_history||"").split(/\n+/).map(t=>t.trim()).filter(Boolean);const src=[X.activity,X.contribution,X.experience].filter(Boolean).join("\n");if(!src&&!own.length)return[];
+  const seen=new Set();return src.split(/(?<=[.!?;])\s+|\n+/).map(t=>t.trim().replace(/^[-•*\d.)\s]+/,"")).filter(t=>t.length>12&&FIELD_RX.test(t)).filter(t=>{const k=t.toLowerCase().slice(0,60);if(seen.has(k))return false;seen.add(k);return true}).slice(0,4).map(t=>t.length>220?t.slice(0,217)+"…":t).concat(own).filter((t,i,arr)=>arr.indexOf(t)===i).slice(0,10)}
 function memberSummary(m){
-  const X=m.extra||{},past=[];alerts().forEach(a=>{const c=(a.cand||{})[m.id];if(c&&c.state==="terpilih")past.push(a)});past.sort((x,y)=>(y.start||"").localeCompare(x.start||""));
+  const X=mx(m),past=[];alerts().forEach(a=>{const c=(a.cand||{})[m.id];if(c&&c.state==="terpilih")past.push(a)});past.sort((x,y)=>(y.start||"").localeCompare(x.start||""));
   const nb=past.filter(a=>kindOf(a)==="non_bencana").length,b=past.length-nb,now=past.find(a=>phase(a)!=="selesai"&&a.start<=today());
   const wp=washProfile(m);
   const miss=[!m.photo&&"foto",!m.mis&&"No. MIS",!m.chapter&&"asal markas",!m.skills&&"keahlian",!m.phone&&"nomor WA",!m.email&&"email"].filter(Boolean);
   const reps=Object.keys(m.reports||{}).length,from=[m.chapter,m.province].filter(Boolean).map(esc).join(", ");
   const LV={"Relawan (KSR/TSR)":"teal","Staf PMI":"ok","Pengurus PMI":"red","Team Leader":"red"};
-  const head=`<div class="memb"><span class="pill ${LV[m.level]||"teal"}">${esc(m.level||"Anggota")}</span>${X.position?`<span class="muted">Posisi/jabatan di PMI (isian Form): <b style="color:var(--ink)">${esc(X.position)}</b></span>`:`<span class="muted">Posisi/jabatan di PMI belum diisi di Form.</span>`}</div>`;
+  const head=`<div class="memb"><span class="pill ${LV[m.level]||"teal"}">${esc(m.level||"Anggota")}</span>${X.position?`<span class="muted">Posisi/jabatan di PMI (isian Form/CV): <b style="color:var(--ink)">${esc(X.position)}</b></span>`:`<span class="muted">Posisi/jabatan di PMI belum diisi di Form.</span>`}</div>`;
   const out=[];
   out.push(`<b>${esc(m.name)}</b> adalah <b>${esc(m.level||"anggota roster")}</b>${X.position&&X.position.toLowerCase()!==String(m.level||"").toLowerCase()?` (${esc(X.position)})`:""}${from?" dari "+from:""}, dengan profil WASH <b>${esc(m.role)}</b>.`);
   if(X.experience)out.push(`Pengalaman kemanusiaan bersama PMI: <b>${esc(X.experience)}</b>.`);
@@ -1059,13 +1065,14 @@ function memberSummary(m){
   out.push(m.status==="tersedia"?"Saat ini <b>tersedia</b> untuk ditugaskan.":m.status==="ditugaskan"?`Sedang <b>bertugas</b>${now?" di "+esc(now.code):""}.`:"Sedang menandai diri <b>tidak tersedia</b>.");
   const act=X.activity||X.contribution?`<div class="actbox"><span class="lbl-up" style="font-size:.68rem">Aktivitas keseharian &amp; di masyarakat</span>${X.activity?`<p class="pre">${esc(X.activity)}</p>`:""}${X.contribution?`<details class="more"><summary>Kontribusi pada kegiatan tersebut</summary><p class="pre">${esc(X.contribution)}</p></details>`:""}</div>`:`<p class="muted" style="font-size:.84rem">Aktivitas keseharian belum diisi di Form.</p>`;
   const fh=fieldHistory(X);
-  const fhHTML=fh.length?`<div class="actbox" style="background:color-mix(in srgb,var(--danger,#C8102E) 7%,transparent)"><span class="lbl-up" style="font-size:.68rem">Pengalaman lapangan (disebut di isian Form)</span><ul class="fh">${fh.map(t=>`<li>${esc(t)}</li>`).join("")}</ul><span class="muted" style="font-size:.74rem">Dikutip otomatis dari jawaban aktivitas/kontribusi. Spreadsheet tidak punya kolom riwayat penugasan tersendiri.</span></div>`:"";
+  const fhHTML=fh.length?`<div class="actbox" style="background:color-mix(in srgb,var(--danger,#C8102E) 7%,transparent)"><span class="lbl-up" style="font-size:.68rem">Pengalaman lapangan (dari isian Form/CV)</span><ul class="fh">${fh.map(t=>`<li>${esc(t)}</li>`).join("")}</ul><span class="muted" style="font-size:.74rem">Dikutip otomatis dari jawaban aktivitas/kontribusi di Form dan dari CV yang diunggah admin.</span></div>`:"";
   const bg=[["Pendidikan",[X.education,X.study].filter(Boolean).join(" — ")],["Ingin bertugas di",X.wants],["Percaya diri di",X.confident],["Pelatihan",X.trainings],["Sertifikasi",X.certs],["Skill tambahan",X.skills_extra]].filter(([,v])=>v);
   const wrow=(lbl,cls,list)=>list.length?`<div class="wrow"><span class="pill ${cls}">${lbl} · ${list.length}</span><span>${esc(clip(list[0],110))}${list.length>1?` <span class="muted">+${list.length-1} lainnya</span>`:""}</span></div>`:"";
   const wash=[wrow("Respon layanan WASH","red",wp.resp),wrow("Melatih/mengajar WASH","red",wp.teach),wrow("Pelatihan/kegiatan WASH","teal",wp.train.concat(wp.act))].join("");
   const extra=[wrow("Nilai tambah: melatih/TOT non-WASH","off",wp.nonTeach),wrow("Nilai tambah: respon non-WASH","off",wp.nonResp)].join("");
   const str=[`<div class="wbox"><span class="lbl-up" style="font-size:.68rem">Penilaian pengalaman WASH</span>${wash||`<p class="muted" style="font-size:.84rem;margin:0">Belum ada bukti respon atau melatih di layanan WASH pada isian Form/profil.</p>`}${extra}</div>`];
-  return `${head}<p style="font-size:.9rem;line-height:1.55">${out.join(" ")}</p>${fhHTML}${act}
+  const cvNote=m.cvData&&m.cvData.updatedAt?`<p class="muted" style="font-size:.76rem;margin:0">📄 Dilengkapi dari CV${m.cvData.file?" ("+esc(m.cvData.file)+")":""} · ${stampT(m.cvData.updatedAt)}</p>`:"";
+  return `${head}${cvNote}<p style="font-size:.9rem;line-height:1.55">${out.join(" ")}</p>${fhHTML}${act}
     ${bg.length?`<dl class="kv bgkv">${bg.map(([k,v])=>`<dt>${k}</dt><dd class="pre">${esc(v)}</dd>`).join("")}</dl>`:""}
     ${str.join("")}${miss.length?`<p class="note" style="font-size:.82rem">Data belum lengkap: ${miss.join(", ")}. Profil lengkap membuat rekomendasi lebih tepat.</p>`:""}`}
 function recRow(m,a,r,showAlert){const c=(a.cand||{})[m.id];
@@ -1450,7 +1457,7 @@ async function exportCandidates(aid){
   const cs=cands(a).map(c=>Object.assign({},c,{m:S.members[c.mid]&&Object.assign({id:c.mid},S.members[c.mid])})).filter(c=>c.m);
   cs.forEach(c=>{c.rel=relevance(c.m,a)});cs.sort((x,y)=>(APPLIED(y.state)-APPLIED(x.state))||y.rel.score-x.rel.score||x.m.name.localeCompare(y.m.name));
   const d=t=>t?new Date(t).toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"";
-  const row=(c,i)=>{const m=c.m,X=m.extra||{},w=washProfile(m),past=assignmentsOf(m.id).filter(x=>x.a.id!==aid);
+  const row=(c,i)=>{const m=c.m,X=mx(m),w=washProfile(m),past=assignmentsOf(m.id).filter(x=>x.a.id!==aid);
     return {"No":i+1,"Nama":m.name,"Skor kecocokan":c.rel.score,"Alasan kecocokan":reasonSentence(c.rel),"Status kandidat":(CSTAT[c.state]||[c.state])[0],
       "Cara masuk daftar":c.self?"Mengajukan diri":"Diundang admin","Waktu menjawab":d(c.respAt||c.answeredAt),
       "Profil WASH":m.role,"Kategori":m.level||"","Posisi/jabatan di PMI":X.position||"","Asal markas":m.chapter||"","Provinsi":m.province||"","No. MIS (SIAMO)":m.mis||"",

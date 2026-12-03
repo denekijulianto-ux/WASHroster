@@ -37,6 +37,14 @@ const OUT = process.env.SHOTS || "/tmp";
       const s = db.settings.find(x => x.key === "sheet_source"); if (s) s.value = Object.assign({}, s.value, { last_at: new Date().toISOString(), last_result: { new: 1, updated: 0, filled: 0, unchanged: 0, errors: 0 } }); });
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, new: 1, updated: 0, filled: 0, unchanged: 0, errors: 0, rows: 1 }) });
   });
+  await p.route("**/functions/v1/cv-parse", async r => {
+    const b = JSON.parse(r.request().postData() || "{}");
+    const txt = Buffer.from(b.data || "", "base64").toString();
+    if (!/Pelatihan/.test(txt)) return r.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: "empty_text" }) });
+    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, mode: "basic", fields: { name: "Biasa Saja, S.T.", email: "", phone: "", province: "Bali", chapter: "PMI Kab. Badung", mis: "5103001", position: "Staf Bidang PB", level: "Staf PMI", role: "Kualitas Air",
+      education: "S1", study: "Teknik Lingkungan, Universitas Udayana", experience: "7 tahun (sejak 2019)", trainings: ["Pelatihan Kualitas Air Darurat 2022", "TOT WASH 2023"], certs: ["BNSP Fasilitator 2024"], skills_extra: ["Logistik"], languages: ["Indonesia", "Inggris"],
+      wants: "Kualitas Air", confident: "Uji kualitas air, Distribusi air bersih", activity: "Staf PMI Kab. Badung, mengelola unit pengolahan air.", contribution: "Mengoperasikan WTU saat gempa Lombok 2018 dan melatih relawan uji kualitas air.", field_history: ["Operator WTU — Respon Gempa Lombok, NTB 2018", "Uji kualitas air — Banjir Bali 2021"] } }) });
+  });
   const login = async (email, pw) => { await p.fill("#lmail", email); await p.fill("#lpw", pw); await p.click("#pwform button[type=submit]"); };
   const logout = async () => { await p.click("[data-act=logout]"); await p.waitForSelector("#pwform"); };
 
@@ -282,6 +290,22 @@ const OUT = process.env.SHOTS || "/tmp";
     const st = await p.evaluate(() => { const db = window.__mockdb, m = db.members.find(x => x.name === "Respon Cepat"), a = db.alerts.find(x => x.title === "Tanggap Darurat Banjir Demak"); const c = db.candidates.find(c => c.member_id === m.id && c.alert_id === a.id); return c && c.state; });
     if (st !== "diundang") throw new Error("not invited: " + st);
     await shot("10-member-summary");
+  });
+  await step("admin uploads a CV and maps it onto the profile", async () => {
+    await p.click(".tab:has-text('Anggota Roster')"); await p.click("tr[data-act=selm]:has-text('Biasa Saja')"); await p.click("[data-act=cvu-open]");
+    await p.setInputFiles("#cvufile", { name: "cv.txt", mimeType: "text/plain", buffer: Buffer.from("tanpa isi") });
+    await p.click("#cvubtn"); await p.waitForSelector("#cvuerr >> text=Tidak ada teks yang terbaca");
+    await p.setInputFiles("#cvufile", { name: "CV-Biasa.txt", mimeType: "text/plain", buffer: Buffer.from("Biasa Saja\nPelatihan\nTOT WASH 2023") });
+    await p.click("#cvubtn"); await p.waitForSelector(".cvulist"); await shot("15-cv-review");
+    if (await p.isChecked("[data-cvu=name]")) throw new Error("name should not be pre-checked");
+    if (!(await p.isChecked("[data-cvu=trainings]"))) throw new Error("trainings should be pre-checked");
+    await p.click("[data-act=cvu-save]"); await p.waitForSelector("text=Profil diperbarui dari CV");
+    const row = await p.evaluate(() => window.__mockdb.members.find(m => m.email === "biasasaja@contoh.id"));
+    if (row.name !== "Biasa Saja") throw new Error("name changed without consent");
+    if (!/TOT WASH 2023/.test(row.cv_data.trainings) || row.chapter !== "PMI Kab. Badung" || row.mis !== "5103001") throw new Error("cv data not saved: " + JSON.stringify(row.cv_data).slice(0, 200));
+    await p.waitForSelector("text=Dilengkapi dari CV"); await p.waitForSelector(".fh >> text=Operator WTU — Respon Gempa Lombok");
+    await p.waitForSelector(".wbox >> text=Melatih/mengajar WASH");
+    await shot("15b-cv-summary");
   });
   await step("ranking of most-assigned members with history", async () => {
     await p.evaluate(() => { const db = window.__mockdb, m = db.members.find(x => x.name === "Fasil Ahli"), d = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };

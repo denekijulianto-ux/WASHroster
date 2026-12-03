@@ -12,7 +12,7 @@ const cvByYear = (list, first) => list.map((t, i) => ({ t, y: cvYear(t, first), 
 const cvCap = s => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
 
 function cvData(m) {
-  const X = m.extra || {}, w = washProfile(m), asg = assignmentsOf(m.id).map(({ a, c }) => ({ a, c, rep: (m.reports || {})[a.id] }));
+  const X = mx(m), w = washProfile(m), asg = assignmentsOf(m.id).map(({ a, c }) => ({ a, c, rep: (m.reports || {})[a.id] }));
   const trainings = cvByYear(cvSplit(X.trainings)), certs = cvByYear(cvSplit(X.certs), true);
   const skillsExtra = cvSplit(X.skills_extra), confident = cvSplit(X.confident);
   const known = new Set([...trainings, ...certs].map(x => x.t.toLowerCase()).concat(skillsExtra.map(x => x.toLowerCase())));
