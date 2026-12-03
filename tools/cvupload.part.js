@@ -81,7 +81,7 @@ async function cvuSave(btn) {
     const p = {}; ["position", "education", "study", "experience", "wants", "confident", "trainings", "certs", "skills_extra", "activity", "contribution", "field_history"].forEach(k => { if (cvd[k] !== undefined && picked.includes(k)) p[k] = cvd[k]; });
     if (base.lang !== undefined) p.lang = base.lang;
     const r = await sb.rpc("save_my_cv", { p }); if (r.error) { btn.disabled = false; btn.textContent = "Simpan ke profil"; const er = $("#cvuerr"); er.textContent = "Gagal menyimpan: " + r.error.message; er.hidden = false; return; }
-    S.cvu = null; closeModal(); toast(`Profil Anda diperbarui dari CV (${picked.length} kolom)`); await loadAll(); return;
+    S.cvu = null; closeModal(); toast(`Profil Anda diperbarui dari CV (${picked.length} kolom)`); await loadAll(); if (typeof cvoBack === "function") cvoBack(st.mid); return;
   }
   try { await write("update", "members", st.mid, Object.assign(base, { cvData: cvd })); } catch (e) { btn.disabled = false; btn.textContent = "Simpan ke profil"; return; }
   S.cvu = null; closeModal(); toast(`Profil diperbarui dari CV (${picked.length} kolom)`); render();

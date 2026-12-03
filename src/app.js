@@ -295,8 +295,7 @@ function vMemberHome(){
     <p class="lead" style="margin:0">${esc(m.role)} · ${esc(m.level||"")}${m.chapter?" · "+esc(m.chapter):""}</p>
     <p class="lead" style="margin:0;font-size:.86rem">No. MIS (SIAMO): <b class="mono">${esc(m.mis||"belum diisi")}</b>${m.mis?"":` · <a href="#" data-act="edit-self" style="color:inherit">lengkapi</a>`}</p>
     <p class="lead" style="margin:0;font-size:.86rem">${I.mail.replace("<svg",'<svg width="14" height="14" style="vertical-align:-2px"')} ${esc(m.email||"-")}${m.phone?" · WA +"+waNum(m.phone):""}</p>
-    <div class="row" style="gap:8px">${pill(MSTAT,m.status)}<button class="btn sm" data-act="edit-self">${I.edit}Ubah profil</button><button class="btn sm" data-act="cv-open" data-m="${S.uid}">${I.dl}CV saya</button>${m.status==="tersedia"?`<button class="btn sm" data-act="avail" data-v="tidak">Tandai tidak tersedia</button>`:m.status==="tidak"?`<button class="btn sm" data-act="avail" data-v="tersedia">Tandai tersedia</button>`:""}</div></div></div></section>
-  ${typeof cvoCard==="function"?cvoCard(m):""}
+    <div class="row" style="gap:8px">${pill(MSTAT,m.status)}<button class="btn sm" data-act="edit-self">${I.edit}Ubah profil & CV</button><button class="btn sm" data-act="cv-open" data-m="${S.uid}">${I.dl}CV saya</button>${m.status==="tersedia"?`<button class="btn sm" data-act="avail" data-v="tidak">Tandai tidak tersedia</button>`:m.status==="tidak"?`<button class="btn sm" data-act="avail" data-v="tersedia">Tandai tersedia</button>`:""}</div></div></div></section>
   ${typeof washpediaHTML==="function"?washpediaHTML():""}
   ${typeof waGroupJoinHTML==="function"?waGroupJoinHTML():""}
   ${anns.length?`<section class="card" id="m-ann"><div class="card-h"><h2>Pengumuman anggota terpilih</h2>${anns.filter(a=>a.announce.at>(S.annSeen||0)).length?`<span class="pill teal">${anns.filter(a=>a.announce.at>(S.annSeen||0)).length} baru</span>`:""}</div><div class="card-b">${anns.slice(0,6).map(a=>annCard(a,{member:true})).join("")}</div></section>`:""}
@@ -767,7 +766,7 @@ function memberFields(m,self){
     <p class="err field full" id="merr" hidden></p></form>`}
 function memberForm(m,self){
   m=m||{status:"tersedia",role:ROLES[0],level:LEVELS[0]};
-  openModal(self?"Ubah profil saya":m.id?"Ubah anggota":"Tambah anggota roster",memberFields(m,self),
+  openModal(self?"Ubah profil saya":m.id?"Ubah anggota":"Tambah anggota roster",(self&&m.id&&typeof cvoPanel==="function"?cvoPanel(Object.assign({},S.members[m.id]||m,{id:m.id})):"")+memberFields(m,self),
     `${m.id&&!self?`<button class="btn ghost danger" data-act="del-member" data-m="${m.id}" style="margin-right:auto">Hapus anggota</button>`:""}<button class="btn" data-act="close">Batal</button><button class="btn primary" data-act="save-member" data-m="${self?"":m.id||""}" ${self?'data-self="1"':""}>Simpan</button>`);
   S.pendingPhoto=m.photo||"";
 }
@@ -2233,7 +2232,7 @@ async function cvuSave(btn) {
     const p = {}; ["position", "education", "study", "experience", "wants", "confident", "trainings", "certs", "skills_extra", "activity", "contribution", "field_history"].forEach(k => { if (cvd[k] !== undefined && picked.includes(k)) p[k] = cvd[k]; });
     if (base.lang !== undefined) p.lang = base.lang;
     const r = await sb.rpc("save_my_cv", { p }); if (r.error) { btn.disabled = false; btn.textContent = "Simpan ke profil"; const er = $("#cvuerr"); er.textContent = "Gagal menyimpan: " + r.error.message; er.hidden = false; return; }
-    S.cvu = null; closeModal(); toast(`Profil Anda diperbarui dari CV (${picked.length} kolom)`); await loadAll(); return;
+    S.cvu = null; closeModal(); toast(`Profil Anda diperbarui dari CV (${picked.length} kolom)`); await loadAll(); if (typeof cvoBack === "function") cvoBack(st.mid); return;
   }
   try { await write("update", "members", st.mid, Object.assign(base, { cvData: cvd })); } catch (e) { btn.disabled = false; btn.textContent = "Simpan ke profil"; return; }
   S.cvu = null; closeModal(); toast(`Profil diperbarui dari CV (${picked.length} kolom)`); render();
@@ -2267,6 +2266,15 @@ function cvoCompleteness(m) {
   const X = mx(m), keys = ["position", "experience", "education", "study", "confident", "trainings", "certs", "field_history", "activity", "contribution"];
   const n = keys.filter(k => String(X[k] || "").trim()).length + (m.photo ? 1 : 0) + (m.mis ? 1 : 0) + (docsOf(m.id).length ? 1 : 0);
   return Math.round(n / (keys.length + 3) * 100);
+}
+function cvoPanel(m) {
+  const pc = cvoCompleteness(m), docs = docsOf(m.id);
+  return `<div class="cvopanel" id="m-cv"><div class="spread"><div><b>Profil & CV online</b><div class="muted" style="font-size:.82rem">Profil yang lengkap membuat Anda lebih mudah direkomendasikan untuk penugasan yang cocok.</div></div><span class="pill ${pc >= 80 ? "ok" : pc >= 50 ? "teal" : "off"}">${pc}% lengkap</span></div>
+    <div class="cvbar"><i style="width:${pc}%"></i></div>
+    <div class="row" style="gap:8px"><button type="button" class="btn sm primary" data-act="cvo-open" data-m="${m.id}">${I.edit}Lengkapi CV online</button><button type="button" class="btn sm" data-act="cvu-open" data-m="${m.id}">${I.up}Upload CV terbaru</button><button type="button" class="btn sm" data-act="doc-open" data-m="${m.id}">${I.up}Unggah sertifikat</button><button type="button" class="btn sm" data-act="cv-open" data-m="${m.id}">${I.dl}Lihat / cetak CV</button></div>
+    <span class="muted" style="font-size:.76rem">Tombol di atas membuka jendela baru. Simpan dulu perubahan data diri di bawah bila ada.</span>
+    ${docs.length ? `<div class="doclist">${docs.map(docRow).join("")}</div>` : `<p class="muted" style="font-size:.84rem;margin:0">Belum ada dokumen. Unggah sertifikat pelatihan, TOT/fasilitator, atau sertifikat kompetensi.</p>`}
+    <details class="more"><summary>Lihat ringkasan profil saya (seperti yang dilihat admin)</summary>${memberSummary(m)}</details></div>`;
 }
 function cvoCard(m) {
   const pc = cvoCompleteness(m), docs = docsOf(m.id);
@@ -2302,7 +2310,7 @@ async function cvoSave(btn, mid) {
     if (mid === S.uid) { const r = await sb.rpc("save_my_cv", { p }); if (r.error) return fail("Gagal menyimpan: " + r.error.message); }
     else { const m = S.members[mid], lang = p.lang; delete p.lang; await write("update", "members", mid, { lang, cvData: Object.assign({}, m.cvData || {}, p, { updatedAt: Date.now(), source: "admin" }) }); }
   } catch (e) { return fail("Gagal menyimpan. Coba lagi."); }
-  closeModal(); toast("CV online tersimpan"); await loadAll();
+  closeModal(); toast("CV online tersimpan"); await loadAll(); cvoBack(mid);
 }
 function docModal(mid) {
   if (!cvoCanEdit(mid)) return toast("Hanya pemilik profil atau admin yang bisa mengunggah dokumen.");
@@ -2330,7 +2338,7 @@ async function docSave(btn, mid) {
   const up = await sb.storage.from("docs").upload(path, f, { contentType: f.type, upsert: false }); if (up.error) return fail("Unggah gagal: " + up.error.message);
   const ins = await sb.from("member_docs").insert({ member_id: mid, kind: v("dockind") || "lainnya", title: title.slice(0, 200), issuer: v("docissuer").slice(0, 120), year, path, mime: f.type, size: f.size });
   if (ins.error) { await sb.storage.from("docs").remove([path]).catch(() => { }); return fail("Gagal menyimpan: " + ins.error.message); }
-  closeModal(); toast("Dokumen diunggah dan ditambahkan ke profil"); await loadDocs(); render();
+  closeModal(); toast("Dokumen diunggah dan ditambahkan ke profil"); await loadDocs(); render(); cvoBack(mid);
 }
 async function docView(id, mid) {
   const d = docsOf(mid).find(x => x.id === id); if (!d) return;
@@ -2340,7 +2348,7 @@ async function docView(id, mid) {
 async function docDel(btn, id, mid) {
   const d = docsOf(mid).find(x => x.id === id); if (!d) return; if (!arm(btn, "dd" + id, "Hapus?")) return;
   const r = await sb.from("member_docs").delete().eq("id", id); if (r.error) return toast("Gagal menghapus.");
-  await sb.storage.from("docs").remove([d.path]).catch(() => { }); toast("Dokumen dihapus"); await loadDocs(); render();
+  await sb.storage.from("docs").remove([d.path]).catch(() => { }); toast("Dokumen dihapus"); await loadDocs(); render(); if ($("#m-cv")) cvoBack(mid);
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act; if (!(a.startsWith("cvo-") || a.startsWith("doc-"))) return;
@@ -2349,5 +2357,8 @@ document.addEventListener("click", e => {
   else if (a === "doc-open") docModal(mid); else if (a === "doc-save") docSave(b, mid);
   else if (a === "doc-view") docView(b.dataset.v, mid); else if (a === "doc-del") docDel(b, b.dataset.v, mid);
 }, true);
+
+// Kembali ke jendela "Ubah profil saya" setelah anggota menyimpan CV / dokumen.
+function cvoBack(mid) { if (mid === S.uid && memberView() && typeof memberForm === "function" && S.members[mid]) memberForm(Object.assign({ id: mid }, S.members[mid]), true); }
 
 boot();
