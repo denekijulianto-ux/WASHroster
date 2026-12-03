@@ -2178,9 +2178,10 @@ async function cvuCall(file) {
 const CVU_ERR = { admin_only: "Hanya admin yang masuk dengan password yang bisa membaca CV.", needs_ai: "CV berupa gambar hanya bisa dibaca bila kunci Claude (ANTHROPIC_API_KEY) sudah diisi di Supabase. Unggah versi PDF atau Word.", unreadable: "File tidak bisa dibaca. Coba simpan ulang sebagai PDF atau .docx.", empty_text: "Tidak ada teks yang terbaca (mungkin PDF hasil scan). Unggah versi Word, atau isi kunci Claude agar PDF scan bisa dibaca.", file_too_large: "File terlalu besar (maks. 10 MB).", bad_key: "Kunci Claude (ANTHROPIC_API_KEY) di Supabase tidak valid.", rate_limited: "Layanan pembaca CV sedang sibuk. Coba lagi sebentar.", refused: "CV ini tidak bisa diproses otomatis. Isi profil secara manual.", network: "Tidak bisa terhubung ke server." };
 
 function cvuModal(mid) {
-  if (!S.isAdmin || memberView()) return toast("Khusus Mode Admin.");
-  const m = S.members[mid]; if (!m) return; S.cvu = { mid, step: "pick" };
-  openModal("Upload CV · " + m.name, `<p class="muted" style="font-size:.86rem;margin:0">CV dibaca otomatis lalu dipetakan ke profil anggota: kategori & posisi di PMI, pendidikan, pengalaman, pelatihan, sertifikasi, keahlian, aktivitas, dan riwayat lapangan. Anda meninjau hasilnya sebelum disimpan.</p>
+  const own = !!(S.uid && mid === S.uid), adm = !!(S.isAdmin && !memberView());
+  if (!own && !adm) return toast("Hanya pemilik profil atau admin yang bisa mengunggah CV.");
+  const m = S.members[mid]; if (!m) return; S.cvu = { mid, step: "pick", self: own && !adm };
+  openModal("Upload CV · " + m.name, `<p class="muted" style="font-size:.86rem;margin:0">CV dibaca otomatis lalu dipetakan ke profil${S.cvu.self ? " Anda" : " anggota"}: kategori & posisi di PMI, pendidikan, pengalaman, pelatihan, sertifikasi, keahlian, aktivitas, dan riwayat lapangan. Anda meninjau hasilnya sebelum disimpan.</p>
     <div class="field"><label for="cvufile">File CV (PDF, Word .docx, teks, atau foto)</label><input type="file" id="cvufile" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg,image/webp"><span class="hint">Maks. 10 MB. File CV tidak disimpan; hanya data hasil pembacaan yang Anda setujui.</span></div>
     <p class="err" id="cvuerr" hidden></p>`,
     `<button class="btn" data-act="close">Batal</button><button class="btn primary" data-act="cvu-read" data-m="${mid}" id="cvubtn">Baca CV</button>`, true);
@@ -2192,12 +2193,12 @@ async function cvuRead(btn) {
   btn.disabled = true; btn.textContent = "Membaca CV… (bisa sampai 1 menit)";
   const r = await cvuCall(f);
   if (!r.httpOk || !r.ok) return fail(CVU_ERR[r.error] || ("Gagal membaca CV" + (r.detail ? ": " + r.detail : ".")));
-  S.cvu = { mid: S.cvu.mid, step: "review", mode: r.mode, fields: r.fields || {}, file: f.name };
+  S.cvu = { mid: S.cvu.mid, self: S.cvu.self, step: "review", mode: r.mode, fields: r.fields || {}, file: f.name };
   cvuReview();
 }
 function cvuReview() {
   const st = S.cvu, m = S.members[st.mid]; if (!m) return;
-  const rows = CVU_FIELDS.map(([k, label]) => {
+  const rows = CVU_FIELDS.filter(([k, , kind]) => !st.self || kind === "x" || k === "languages").map(([k, label]) => {
     const nv = cvuText(st.fields[k]), cur = cvuText(cvuCurrent(m, k)); if (!nv) return "";
     const same = nv.toLowerCase() === cur.toLowerCase();
     const def = !same && (!cur || !["name", "level", "role", "email", "phone"].includes(k));
@@ -2209,7 +2210,7 @@ function cvuReview() {
       <div class="cvucols"><div class="cvucur"><span class="lbl-up">Sekarang</span><div class="pre">${cur ? esc(cur) : `<span class="muted">—</span>`}</div></div><div><span class="lbl-up">Dari CV</span>${inp}</div></div></div>`;
   }).join("");
   openModal("Tinjau hasil CV · " + m.name, `<div class="row" style="gap:8px;align-items:center"><span class="pill ${st.mode === "ai" ? "ok" : "teal"}">${st.mode === "ai" ? "Dibaca oleh Claude" : "Pembaca sederhana"}</span><span class="muted" style="font-size:.8rem">${esc(st.file || "")}</span></div>
-    ${st.mode === "ai" ? "" : `<p class="note" style="font-size:.82rem">Pembacaan sederhana mengandalkan judul bagian CV (Pendidikan, Pelatihan, Pengalaman, …). Untuk hasil yang jauh lebih lengkap, isi rahasia <span class="mono">ANTHROPIC_API_KEY</span> di Supabase → Edge Functions → Secrets.</p>`}
+    ${st.mode === "ai" ? "" : st.self ? `<p class="note" style="font-size:.82rem">CV dibaca berdasarkan judul bagian (Pendidikan, Pelatihan, Sertifikasi, Pengalaman, …). Periksa hasilnya; kolom yang kurang tepat bisa diperbaiki di sini atau lewat tombol Lengkapi CV online.</p>` : `<p class="note" style="font-size:.82rem">Pembacaan sederhana mengandalkan judul bagian CV (Pendidikan, Pelatihan, Pengalaman, …). Untuk hasil yang jauh lebih lengkap, isi rahasia <span class="mono">ANTHROPIC_API_KEY</span> di Supabase → Edge Functions → Secrets.</p>`}
     <p class="muted" style="font-size:.84rem;margin:0">Centang kolom yang ingin dipakai dan perbaiki isinya bila perlu. Kolom yang sudah ada nilainya (nama, kontak, kategori, profil WASH) tidak dicentang otomatis.</p>
     ${rows && !/data-cvu="[^"]+" (checked )?(?!disabled)/.test(rows) ? `<p class="note" style="font-size:.84rem">Semua yang terbaca dari CV sama dengan data yang sudah ada${st.mode === "ai" ? "" : `. Pembaca sederhana hanya menemukan sedikit informasi; CV dengan judul bagian yang jelas (Pendidikan, Pelatihan, Pengalaman) atau mode Claude akan memberi hasil lebih lengkap`}.</p>` : ""}
     <div class="cvulist">${rows || `<p class="muted">Tidak ada informasi yang terbaca dari CV ini.</p>`}</div><p class="err" id="cvuerr" hidden></p>`,
@@ -2228,6 +2229,12 @@ async function cvuSave(btn) {
   if (!m.skills && (cvd.trainings || cvd.certs || cvd.skills_extra)) base.skills = [cvd.skills_extra, cvd.trainings, cvd.certs].filter(Boolean).join("\n");
   cvd.updatedAt = Date.now(); cvd.source = st.mode === "ai" ? "cv-ai" : "cv-basic"; cvd.file = st.file || "";
   btn.disabled = true; btn.textContent = "Menyimpan…";
+  if (st.self) {
+    const p = {}; ["position", "education", "study", "experience", "wants", "confident", "trainings", "certs", "skills_extra", "activity", "contribution", "field_history"].forEach(k => { if (cvd[k] !== undefined && picked.includes(k)) p[k] = cvd[k]; });
+    if (base.lang !== undefined) p.lang = base.lang;
+    const r = await sb.rpc("save_my_cv", { p }); if (r.error) { btn.disabled = false; btn.textContent = "Simpan ke profil"; const er = $("#cvuerr"); er.textContent = "Gagal menyimpan: " + r.error.message; er.hidden = false; return; }
+    S.cvu = null; closeModal(); toast(`Profil Anda diperbarui dari CV (${picked.length} kolom)`); await loadAll(); return;
+  }
   try { await write("update", "members", st.mid, Object.assign(base, { cvData: cvd })); } catch (e) { btn.disabled = false; btn.textContent = "Simpan ke profil"; return; }
   S.cvu = null; closeModal(); toast(`Profil diperbarui dari CV (${picked.length} kolom)`); render();
 }
@@ -2265,7 +2272,7 @@ function cvoCard(m) {
   const pc = cvoCompleteness(m), docs = docsOf(m.id);
   return `<section class="card" id="m-cv"><div class="card-h"><div><h2>Profil & CV online</h2><p class="muted" style="font-size:.84rem;margin-top:2px">Profil yang lengkap membuat Anda lebih mudah direkomendasikan untuk penugasan yang cocok.</p></div><span class="pill ${pc >= 80 ? "ok" : pc >= 50 ? "teal" : "off"}">${pc}% lengkap</span></div><div class="card-b">
     <div class="cvbar"><i style="width:${pc}%"></i></div>
-    <div class="row" style="gap:8px"><button class="btn primary" data-act="cvo-open" data-m="${m.id}">${I.edit}Lengkapi CV online</button><button class="btn" data-act="doc-open" data-m="${m.id}">${I.up}Unggah sertifikat</button><button class="btn" data-act="cv-open" data-m="${m.id}">${I.dl}Lihat / cetak CV</button></div>
+    <div class="row" style="gap:8px"><button class="btn primary" data-act="cvo-open" data-m="${m.id}">${I.edit}Lengkapi CV online</button><button class="btn" data-act="cvu-open" data-m="${m.id}">${I.up}Upload CV terbaru</button><button class="btn" data-act="doc-open" data-m="${m.id}">${I.up}Unggah sertifikat</button><button class="btn" data-act="cv-open" data-m="${m.id}">${I.dl}Lihat / cetak CV</button></div>
     ${docs.length ? `<div class="doclist">${docs.slice(0, 6).map(docRow).join("")}</div>${docs.length > 6 ? `<p class="muted" style="font-size:.8rem">+${docs.length - 6} dokumen lain</p>` : ""}` : `<p class="muted" style="font-size:.84rem">Belum ada dokumen. Unggah sertifikat pelatihan, TOT/fasilitator, atau sertifikat kompetensi Anda.</p>`}
     <details class="more"><summary>Lihat ringkasan profil saya (seperti yang dilihat admin)</summary>${memberSummary(m)}</details></div></section>`;
 }

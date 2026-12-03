@@ -1,5 +1,5 @@
 // Roster WASH PMI — baca CV yang diunggah admin dan ubah menjadi data profil anggota.
-// Hanya admin (public.is_admin()). Dengan rahasia ANTHROPIC_API_KEY, CV dibaca oleh Claude
+// Admin, atau anggota terdaftar untuk CV-nya sendiri. Dengan rahasia ANTHROPIC_API_KEY, CV dibaca oleh Claude
 // (claude-opus-5-5, structured outputs). Tanpa kunci itu, dipakai pembaca sederhana berbasis judul bagian CV.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -128,8 +128,9 @@ Deno.serve(async (req) => {
   const userClient = createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"), {
     global: { headers: { Authorization: req.headers.get("Authorization") || "" } }, auth: { persistSession: false },
   });
+  // Admin (semua anggota) atau anggota terdaftar yang sudah masuk (untuk CV miliknya sendiri; penyimpanan lewat save_my_cv).
   const { data: isAdmin } = await userClient.rpc("is_admin");
-  if (isAdmin !== true) return json({ error: "admin_only" }, 403);
+  if (isAdmin !== true) { const { data: mid } = await userClient.rpc("my_member_id"); if (!mid) return json({ error: "admin_only" }, 403); }
 
   const body = await req.json().catch(() => ({}));
   const name = String(body.name || "cv"), type = String(body.type || ""), data = String(body.data || "");

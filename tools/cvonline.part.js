@@ -24,7 +24,7 @@ function cvoCard(m) {
   const pc = cvoCompleteness(m), docs = docsOf(m.id);
   return `<section class="card" id="m-cv"><div class="card-h"><div><h2>Profil & CV online</h2><p class="muted" style="font-size:.84rem;margin-top:2px">Profil yang lengkap membuat Anda lebih mudah direkomendasikan untuk penugasan yang cocok.</p></div><span class="pill ${pc >= 80 ? "ok" : pc >= 50 ? "teal" : "off"}">${pc}% lengkap</span></div><div class="card-b">
     <div class="cvbar"><i style="width:${pc}%"></i></div>
-    <div class="row" style="gap:8px"><button class="btn primary" data-act="cvo-open" data-m="${m.id}">${I.edit}Lengkapi CV online</button><button class="btn" data-act="doc-open" data-m="${m.id}">${I.up}Unggah sertifikat</button><button class="btn" data-act="cv-open" data-m="${m.id}">${I.dl}Lihat / cetak CV</button></div>
+    <div class="row" style="gap:8px"><button class="btn primary" data-act="cvo-open" data-m="${m.id}">${I.edit}Lengkapi CV online</button><button class="btn" data-act="cvu-open" data-m="${m.id}">${I.up}Upload CV terbaru</button><button class="btn" data-act="doc-open" data-m="${m.id}">${I.up}Unggah sertifikat</button><button class="btn" data-act="cv-open" data-m="${m.id}">${I.dl}Lihat / cetak CV</button></div>
     ${docs.length ? `<div class="doclist">${docs.slice(0, 6).map(docRow).join("")}</div>${docs.length > 6 ? `<p class="muted" style="font-size:.8rem">+${docs.length - 6} dokumen lain</p>` : ""}` : `<p class="muted" style="font-size:.84rem">Belum ada dokumen. Unggah sertifikat pelatihan, TOT/fasilitator, atau sertifikat kompetensi Anda.</p>`}
     <details class="more"><summary>Lihat ringkasan profil saya (seperti yang dilihat admin)</summary>${memberSummary(m)}</details></div></section>`;
 }
