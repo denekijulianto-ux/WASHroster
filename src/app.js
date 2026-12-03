@@ -18,7 +18,10 @@ const KINDS={bencana:"Bencana",non_bencana:"Non bencana"};
 const NONB=["Pelatihan","Workshop","Simulasi","Asesmen/Survei","Fasilitasi kegiatan","Lainnya"];
 const CAT_CODE={"banjir":"BJR","gempa bumi":"GMP","tsunami":"TSN","erupsi gunung api":"ERP","tanah longsor":"LGS","kekeringan":"KKR","kebakaran":"KBR","wabah penyakit":"WBH","pengungsian":"PGS","pelatihan":"PLT","workshop":"WSP","simulasi":"SML","asesmen/survei":"ASM","fasilitasi kegiatan":"FSL"};
 function catCodeOf(a){if(a&&a.catCode)return a.catCode;const k=String((a&&a.emergency)||"").toLowerCase();if(CAT_CODE[k])return CAT_CODE[k];if(k==="lainnya")return kindOf(a)==="non_bencana"?"LNB":"LBN";const t=String((a&&a.emergency)||"").replace(/[^A-Za-z]/g,"").slice(0,3).toUpperCase();return t||(kindOf(a)==="non_bencana"?"NBN":"BNC")}
-function mx(m){const X=Object.assign({},(m&&m.extra)||{}),C=(m&&m.cvData)||{};Object.keys(C).forEach(k=>{if(!["updatedAt","source","file"].includes(k)&&C[k]!==""&&C[k]!=null)X[k]=C[k]});return X}
+function mx(m){const X=Object.assign({},(m&&m.extra)||{}),C=(m&&m.cvData)||{};Object.keys(C).forEach(k=>{if(!["updatedAt","source","file"].includes(k)&&C[k]!==""&&C[k]!=null)X[k]=Array.isArray(C[k])?C[k].join("\n"):C[k]});
+  const docs=m&&m.id&&typeof docsOf==="function"?docsOf(m.id):[];if(docs.length){const add=(k,list)=>{const have=String(X[k]||"").toLowerCase();const lines=list.map(docLine).filter(t=>!have.includes(String(t).toLowerCase().split(" (")[0]));if(lines.length)X[k]=[X[k],...lines].filter(Boolean).join("\n")};
+    add("trainings",docs.filter(d=>d.kind==="pelatihan"||d.kind==="tot").map(d=>d.kind==="tot"&&!/\b(tot|tof|pelatih|fasilitator|trainer|instruktur)\b/i.test(d.title)?Object.assign({},d,{title:"TOT "+d.title}):d));add("certs",docs.filter(d=>d.kind==="sertifikat"||d.kind==="lainnya"))}
+  return X}
 const kindOf=a=>a&&a.kind==="non_bencana"?"non_bencana":"bencana";
 const subLabel=a=>kindOf(a)==="non_bencana"?"Jenis kegiatan":"Jenis bencana";
 const NB_POS=["Fasilitator","Peserta","Narasumber/Pembicara","Panitia/Penyelenggara","Asesor","Moderator","Notulis/Dokumentasi","Lainnya"];
@@ -293,6 +296,7 @@ function vMemberHome(){
     <p class="lead" style="margin:0;font-size:.86rem">No. MIS (SIAMO): <b class="mono">${esc(m.mis||"belum diisi")}</b>${m.mis?"":` · <a href="#" data-act="edit-self" style="color:inherit">lengkapi</a>`}</p>
     <p class="lead" style="margin:0;font-size:.86rem">${I.mail.replace("<svg",'<svg width="14" height="14" style="vertical-align:-2px"')} ${esc(m.email||"-")}${m.phone?" · WA +"+waNum(m.phone):""}</p>
     <div class="row" style="gap:8px">${pill(MSTAT,m.status)}<button class="btn sm" data-act="edit-self">${I.edit}Ubah profil</button><button class="btn sm" data-act="cv-open" data-m="${S.uid}">${I.dl}CV saya</button>${m.status==="tersedia"?`<button class="btn sm" data-act="avail" data-v="tidak">Tandai tidak tersedia</button>`:m.status==="tidak"?`<button class="btn sm" data-act="avail" data-v="tersedia">Tandai tersedia</button>`:""}</div></div></div></section>
+  ${typeof cvoCard==="function"?cvoCard(m):""}
   ${typeof washpediaHTML==="function"?washpediaHTML():""}
   ${typeof waGroupJoinHTML==="function"?waGroupJoinHTML():""}
   ${anns.length?`<section class="card" id="m-ann"><div class="card-h"><h2>Pengumuman anggota terpilih</h2>${anns.filter(a=>a.announce.at>(S.annSeen||0)).length?`<span class="pill teal">${anns.filter(a=>a.announce.at>(S.annSeen||0)).length} baru</span>`:""}</div><div class="card-b">${anns.slice(0,6).map(a=>annCard(a,{member:true})).join("")}</div></section>`:""}
@@ -368,6 +372,7 @@ function memberInspector(){
   return `<div class="isec"><div class="row" style="align-items:flex-start;gap:14px;flex-wrap:nowrap">${av(m,"lg")}<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div class="row" style="gap:6px">${pill(MSTAT,m.status)}${pill(SRC,srcOf(m))}${sampleTag(m)}</div><h2>${esc(m.name)}</h2><p class="muted" style="font-size:.86rem">${esc(m.role)}<br>${esc(m.level||"")}</p></div></div>
    <div class="row" style="gap:6px"><button class="btn sm primary" data-act="cv-open" data-m="${id}">${I.dl}Cetak CV</button><button class="btn sm" data-act="cvu-open" data-m="${id}">${I.up}Upload CV</button><button class="btn sm" data-act="edit-member" data-m="${id}">${I.edit}Ubah</button><button class="btn sm ghost danger" data-act="del-member" data-m="${id}">Hapus</button></div>${m.account?`<div class="row" style="gap:6px;align-items:center"><span class="muted" style="font-size:.8rem">${m.hasPassword?"Sudah memakai password.":"Belum membuat password."}</span>${m.hasPassword?`<button class="btn sm" data-act="reset-login" data-m="${id}">Reset akses login</button>`:""}</div>`:""}</div>
    <div class="isec"><span class="lbl-up">Ringkasan profil</span>${memberSummary(m)}</div>
+   ${typeof docsInspector==="function"?docsInspector(id):""}
    ${(()=>{const ms=matchesFor(m);return ms.length?`<div class="isec"><span class="lbl-up">Kecocokan dengan penugasan tersedia (${ms.length})</span>${ms.map(x=>recRow(m,x.a,x.r,true)).join("")}</div>`:`<div class="isec"><span class="lbl-up">Kecocokan dengan penugasan</span><p class="muted" style="font-size:.86rem">Belum ada alert terbuka. Kecocokan muncul otomatis saat ada alert baru.</p></div>`})()}
    <div class="isec"><span class="lbl-up">Kontak</span>${m.phone?`<div class="copyline"><span style="width:16px;color:#128C4A;display:inline-flex">${I.wa}</span><code>+${waNum(m.phone)}</code><button class="btn sm ghost" data-act="copytxt" data-t="+${waNum(m.phone)}">${I.copy}</button></div>`:""}${m.email?`<div class="copyline"><span style="width:16px;display:inline-flex">${I.mail}</span><code>${esc(m.email)}</code><button class="btn sm ghost" data-act="copytxt" data-t="${esc(m.email)}">${I.copy}</button></div>`:""}${!m.phone&&!m.email?`<p class="muted">Belum ada kontak.</p>`:""}</div>
    <div class="isec"><span class="lbl-up">Profil</span><dl class="kv"><dt>No. MIS (SIAMO)</dt><dd class="mono">${esc(m.mis||"-")}</dd><dt>Provinsi</dt><dd>${esc(m.province||"-")}</dd><dt>Asal Markas PMI</dt><dd>${esc(m.chapter||"-")}</dd><dt>Keahlian</dt><dd class="pre">${esc(m.skills||"-")}</dd><dt>Bahasa</dt><dd>${esc(m.lang||"-")}</dd><dt>Terdaftar</dt><dd>${m.createdAt?stampT(m.createdAt):"-"}</dd></dl></div>
@@ -504,17 +509,17 @@ function memberSummary(m){
   const X=mx(m),past=[];alerts().forEach(a=>{const c=(a.cand||{})[m.id];if(c&&c.state==="terpilih")past.push(a)});past.sort((x,y)=>(y.start||"").localeCompare(x.start||""));
   const nb=past.filter(a=>kindOf(a)==="non_bencana").length,b=past.length-nb,now=past.find(a=>phase(a)!=="selesai"&&a.start<=today());
   const wp=washProfile(m);
-  const miss=[!m.photo&&"foto",!m.mis&&"No. MIS",!m.chapter&&"asal markas",!m.skills&&"keahlian",!m.phone&&"nomor WA",!m.email&&"email"].filter(Boolean);
+  const miss=[!m.photo&&"foto",!m.mis&&"No. MIS",!m.chapter&&"asal markas",!(m.skills||X.trainings||X.certs||X.skills_extra)&&"keahlian/pelatihan",!m.phone&&"nomor WA",!m.email&&"email"].filter(Boolean);
   const reps=Object.keys(m.reports||{}).length,from=[m.chapter,m.province].filter(Boolean).map(esc).join(", ");
   const LV={"Relawan (KSR/TSR)":"teal","Staf PMI":"ok","Pengurus PMI":"red","Team Leader":"red"};
-  const head=`<div class="memb"><span class="pill ${LV[m.level]||"teal"}">${esc(m.level||"Anggota")}</span>${X.position?`<span class="muted">Posisi/jabatan di PMI (isian Form/CV): <b style="color:var(--ink)">${esc(X.position)}</b></span>`:`<span class="muted">Posisi/jabatan di PMI belum diisi di Form.</span>`}</div>`;
+  const head=`<div class="memb"><span class="pill ${LV[m.level]||"teal"}">${esc(m.level||"Anggota")}</span>${X.position?`<span class="muted">Posisi/jabatan di PMI (isian Form/CV): <b style="color:var(--ink)">${esc(X.position)}</b></span>`:`<span class="muted">Posisi/jabatan di PMI belum diisi.</span>`}</div>`;
   const out=[];
   out.push(`<b>${esc(m.name)}</b> adalah <b>${esc(m.level||"anggota roster")}</b>${X.position&&X.position.toLowerCase()!==String(m.level||"").toLowerCase()?` (${esc(X.position)})`:""}${from?" dari "+from:""}, dengan profil WASH <b>${esc(m.role)}</b>.`);
   if(X.experience)out.push(`Pengalaman kemanusiaan bersama PMI: <b>${esc(X.experience)}</b>.`);
   out.push(past.length?`Lewat roster: <b>${past.length} penugasan</b> (${b} bencana, ${nb} non bencana), terakhir ${esc(past[0].role)} — ${esc(past[0].title)}.`:"Belum pernah ditugaskan lewat roster.");
   if(reps)out.push(`Sudah mengirim ${reps} laporan pasca penugasan.`);
   out.push(m.status==="tersedia"?"Saat ini <b>tersedia</b> untuk ditugaskan.":m.status==="ditugaskan"?`Sedang <b>bertugas</b>${now?" di "+esc(now.code):""}.`:"Sedang menandai diri <b>tidak tersedia</b>.");
-  const act=X.activity||X.contribution?`<div class="actbox"><span class="lbl-up" style="font-size:.68rem">Aktivitas keseharian &amp; di masyarakat</span>${X.activity?`<p class="pre">${esc(X.activity)}</p>`:""}${X.contribution?`<details class="more"><summary>Kontribusi pada kegiatan tersebut</summary><p class="pre">${esc(X.contribution)}</p></details>`:""}</div>`:`<p class="muted" style="font-size:.84rem">Aktivitas keseharian belum diisi di Form.</p>`;
+  const act=X.activity||X.contribution?`<div class="actbox"><span class="lbl-up" style="font-size:.68rem">Aktivitas keseharian &amp; di masyarakat</span>${X.activity?`<p class="pre">${esc(X.activity)}</p>`:""}${X.contribution?`<details class="more"><summary>Kontribusi pada kegiatan tersebut</summary><p class="pre">${esc(X.contribution)}</p></details>`:""}</div>`:`<p class="muted" style="font-size:.84rem">Aktivitas keseharian belum diisi.</p>`;
   const fh=fieldHistory(X);
   const fhHTML=fh.length?`<div class="actbox" style="background:color-mix(in srgb,var(--danger,#C8102E) 7%,transparent)"><span class="lbl-up" style="font-size:.68rem">Pengalaman lapangan (dari isian Form/CV)</span><ul class="fh">${fh.map(t=>`<li>${esc(t)}</li>`).join("")}</ul><span class="muted" style="font-size:.74rem">Dikutip otomatis dari jawaban aktivitas/kontribusi di Form dan dari CV yang diunggah admin.</span></div>`:"";
   const bg=[["Pendidikan",[X.education,X.study].filter(Boolean).join(" — ")],["Ingin bertugas di",X.wants],["Percaya diri di",X.confident],["Pelatihan",X.trainings],["Sertifikasi",X.certs],["Skill tambahan",X.skills_extra]].filter(([,v])=>v);
@@ -522,7 +527,8 @@ function memberSummary(m){
   const wash=[wrow("Respon layanan WASH","red",wp.resp),wrow("Melatih/mengajar WASH","red",wp.teach),wrow("Pelatihan/kegiatan WASH","teal",wp.train.concat(wp.act))].join("");
   const extra=[wrow("Nilai tambah: melatih/TOT non-WASH","off",wp.nonTeach),wrow("Nilai tambah: respon non-WASH","off",wp.nonResp)].join("");
   const str=[`<div class="wbox"><span class="lbl-up" style="font-size:.68rem">Penilaian pengalaman WASH</span>${wash||`<p class="muted" style="font-size:.84rem;margin:0">Belum ada bukti respon atau melatih di layanan WASH pada isian Form/profil.</p>`}${extra}</div>`];
-  const cvNote=m.cvData&&m.cvData.updatedAt?`<p class="muted" style="font-size:.76rem;margin:0">📄 Dilengkapi dari CV${m.cvData.file?" ("+esc(m.cvData.file)+")":""} · ${stampT(m.cvData.updatedAt)}</p>`:"";
+  const nd=typeof docsOf==="function"?docsOf(m.id).length:0;
+  const cvNote=(m.cvData&&m.cvData.updatedAt?`<p class="muted" style="font-size:.76rem;margin:0">📄 ${m.cvData.source==="anggota"?"Diperbarui anggota (CV online)":m.cvData.source==="admin"?"Diperbarui admin":"Dilengkapi dari CV"}${m.cvData.file?" ("+esc(m.cvData.file)+")":""} · ${stampT(m.cvData.updatedAt)}</p>`:"")+(nd?`<p class="muted" style="font-size:.76rem;margin:0">📎 ${nd} dokumen pendukung terunggah</p>`:"");
   return `${head}${cvNote}<p style="font-size:.9rem;line-height:1.55">${out.join(" ")}</p>${fhHTML}${act}
     ${bg.length?`<dl class="kv bgkv">${bg.map(([k,v])=>`<dt>${k}</dt><dd class="pre">${esc(v)}</dd>`).join("")}</dl>`:""}
     ${str.join("")}${miss.length?`<p class="note" style="font-size:.82rem">Data belum lengkap: ${miss.join(", ")}. Profil lengkap membuat rekomendasi lebih tepat.</p>`:""}`}
@@ -1362,6 +1368,7 @@ async function loadAll(){
   S.uid=myId||"me";S.mcp=S.isAdmin?{}:null;
   S.meProfile={email:(S.session.user.email||"").toLowerCase(),name:""};
   S.geo=null;
+  if(typeof loadDocs==="function")await loadDocs();
   S.loaded=true;S.loadErr=false;render();
   if(S.isAdmin)startAutoSync();
 }
@@ -2230,6 +2237,110 @@ document.addEventListener("click", e => {
   if (a === "cvu-open" || a === "cvu-again") cvuModal(b.dataset.m);
   else if (a === "cvu-read") cvuRead(b);
   else if (a === "cvu-save") cvuSave(b);
+}, true);
+
+/* ---------- CV online anggota + dokumen pendukung ----------
+   Anggota memperbarui CV-nya sendiri (save_my_cv → members.cv_data) dan mengunggah sertifikat ke bucket privat "docs".
+   Isi CV & judul dokumen langsung dipakai di ringkasan profil, penilaian WASH, skor kecocokan, dan cetak CV. */
+const DOC_KIND = { pelatihan: ["Sertifikat pelatihan", "teal"], tot: ["TOT / fasilitator", "red"], sertifikat: ["Sertifikat kompetensi", "ok"], lainnya: ["Dokumen lain", "off"] };
+const docsOf = mid => ((S.docs || {})[mid] || []).slice().sort((a, b) => (b.year || 0) - (a.year || 0) || String(b.created_at).localeCompare(String(a.created_at)));
+const docLine = d => [d.title, d.issuer ? `(${d.issuer})` : "", d.year || ""].filter(Boolean).join(" ");
+async function loadDocs() {
+  try { const r = await sb.from("member_docs").select("*"); if (r.error) return; const by = {}; (r.data || []).forEach(d => { (by[d.member_id] = by[d.member_id] || []).push(d); }); S.docs = by; } catch (e) { }
+}
+const CVO_FIELDS = [
+  ["Status & posisi", [["position", "Posisi/jabatan di PMI", "mis. Relawan KSR Unit Kampus, Staf Bidang PB"], ["experience", "Lama pengalaman kemanusiaan", "mis. 6 tahun (sejak 2019)"]]],
+  ["Pendidikan", [["education", "Jenjang terakhir", "mis. S1, D3, SMA"], ["study", "Program studi & institusi", "mis. Teknik Lingkungan, Universitas …"]]],
+  ["Kompetensi WASH", [["wants", "Ingin bertugas di bidang", "mis. Promosi Kebersihan"], ["confident", "Layanan WASH yang dikuasai", "mis. Promosi kebersihan, Distribusi air bersih"]]],
+  ["Pelatihan & sertifikasi", [["trainings", "Pelatihan yang pernah diikuti", "Satu per baris, dengan tahun. mis.\nTOT WASH PMI 2021\nPelatihan PHAST 2022", 1], ["certs", "Sertifikasi", "Satu per baris, dengan tahun/masa berlaku. mis.\nBNSP Fasilitator 2024–2027", 1]]],
+  ["Pengalaman", [["field_history", "Riwayat penugasan / respon / kegiatan lapangan", "Satu per baris: Peran — kegiatan, lokasi, tahun. mis.\nPromosi Kebersihan — Respon Banjir Demak 2024", 1], ["activity", "Aktivitas keseharian & di masyarakat", "Pekerjaan sehari-hari dan kegiatan di masyarakat", 1], ["contribution", "Kontribusi pada kegiatan tersebut", "Uraian singkat 100–250 kata", 1]]],
+  ["Keahlian lain", [["skills_extra", "Keahlian tambahan", "mis. Logistik, Fotografi, Mengemudi", 1], ["lang", "Bahasa", "mis. Indonesia, Inggris, Jawa"]]],
+];
+function cvoCompleteness(m) {
+  const X = mx(m), keys = ["position", "experience", "education", "study", "confident", "trainings", "certs", "field_history", "activity", "contribution"];
+  const n = keys.filter(k => String(X[k] || "").trim()).length + (m.photo ? 1 : 0) + (m.mis ? 1 : 0) + (docsOf(m.id).length ? 1 : 0);
+  return Math.round(n / (keys.length + 3) * 100);
+}
+function cvoCard(m) {
+  const pc = cvoCompleteness(m), docs = docsOf(m.id);
+  return `<section class="card" id="m-cv"><div class="card-h"><div><h2>Profil & CV online</h2><p class="muted" style="font-size:.84rem;margin-top:2px">Profil yang lengkap membuat Anda lebih mudah direkomendasikan untuk penugasan yang cocok.</p></div><span class="pill ${pc >= 80 ? "ok" : pc >= 50 ? "teal" : "off"}">${pc}% lengkap</span></div><div class="card-b">
+    <div class="cvbar"><i style="width:${pc}%"></i></div>
+    <div class="row" style="gap:8px"><button class="btn primary" data-act="cvo-open" data-m="${m.id}">${I.edit}Lengkapi CV online</button><button class="btn" data-act="doc-open" data-m="${m.id}">${I.up}Unggah sertifikat</button><button class="btn" data-act="cv-open" data-m="${m.id}">${I.dl}Lihat / cetak CV</button></div>
+    ${docs.length ? `<div class="doclist">${docs.slice(0, 6).map(docRow).join("")}</div>${docs.length > 6 ? `<p class="muted" style="font-size:.8rem">+${docs.length - 6} dokumen lain</p>` : ""}` : `<p class="muted" style="font-size:.84rem">Belum ada dokumen. Unggah sertifikat pelatihan, TOT/fasilitator, atau sertifikat kompetensi Anda.</p>`}
+    <details class="more"><summary>Lihat ringkasan profil saya (seperti yang dilihat admin)</summary>${memberSummary(m)}</details></div></section>`;
+}
+function docRow(d) {
+  const k = DOC_KIND[d.kind] || DOC_KIND.lainnya;
+  return `<div class="docrow"><span class="pill ${k[1]}">${k[0]}</span><span class="docti"><b>${esc(d.title)}</b><small class="muted">${esc([d.issuer, d.year].filter(Boolean).join(" · "))}</small></span><span class="row" style="gap:4px"><button class="btn sm ghost" data-act="doc-view" data-v="${d.id}" data-m="${d.member_id}">Buka</button>${d.member_id === S.uid || (S.isAdmin && !memberView()) ? `<button class="btn sm ghost danger" data-act="doc-del" data-v="${d.id}" data-m="${d.member_id}" aria-label="Hapus">${I.x}</button>` : ""}</span></div>`;
+}
+function docsInspector(mid) {
+  const docs = docsOf(mid);
+  return `<div class="isec"><span class="lbl-up">Dokumen pendukung (${docs.length})</span>${docs.length ? `<div class="doclist">${docs.map(docRow).join("")}</div>` : `<p class="muted" style="font-size:.86rem">Belum ada sertifikat yang diunggah.</p>`}<div><button class="btn sm" data-act="doc-open" data-m="${mid}">${I.up}Unggah dokumen</button></div></div>`;
+}
+function cvoCanEdit(mid) { return (S.uid && mid === S.uid) || (S.isAdmin && !memberView()); }
+function cvoModal(mid) {
+  const m0 = S.members[mid]; if (!m0 || !cvoCanEdit(mid)) return toast("Hanya pemilik profil atau admin yang bisa mengubah CV ini.");
+  const m = Object.assign({ id: mid }, m0), X = mx(m);
+  const val = k => k === "lang" ? (m.lang || "") : String(X[k] || "");
+  openModal("CV online · " + m.name, `<p class="muted" style="font-size:.86rem;margin:0">Isi selengkap mungkin. Data ini tampil di ringkasan profil, dipakai untuk mencocokkan Anda dengan penugasan, dan dicetak di CV. Data dari Google Form sudah terisi; ubah bila perlu.</p>
+    <form class="form" id="cvoform" novalidate>${CVO_FIELDS.map(([sec, fs]) => `<div class="field full"><span class="lbl-up" style="margin-top:6px">${sec}</span></div>${fs.map(([k, l, ph, area]) => `<div class="field ${area ? "full" : ""}"><label for="cvo-${k}">${l}</label>${area ? `<textarea class="input" id="cvo-${k}" rows="${Math.min(8, Math.max(3, val(k).split("\n").length + 1))}" placeholder="${esc(ph)}">${esc(val(k))}</textarea>` : `<input class="input" id="cvo-${k}" value="${esc(val(k))}" placeholder="${esc(ph)}">`}</div>`).join("")}`).join("")}
+    <p class="err field full" id="cvoerr" hidden></p></form>`,
+    `<button class="btn" data-act="doc-open" data-m="${mid}" style="margin-right:auto">${I.up}Unggah sertifikat</button><button class="btn" data-act="close">Batal</button><button class="btn primary" data-act="cvo-save" data-m="${mid}">Simpan CV</button>`, true);
+}
+async function cvoSave(btn, mid) {
+  const p = {}; CVO_FIELDS.forEach(([, fs]) => fs.forEach(([k]) => { p[k] = (($("#cvo-" + k) || {}).value || "").trim(); }));
+  btn.disabled = true; btn.textContent = "Menyimpan…";
+  const fail = t => { const e = $("#cvoerr"); e.textContent = t; e.hidden = false; btn.disabled = false; btn.textContent = "Simpan CV"; };
+  try {
+    if (mid === S.uid) { const r = await sb.rpc("save_my_cv", { p }); if (r.error) return fail("Gagal menyimpan: " + r.error.message); }
+    else { const m = S.members[mid], lang = p.lang; delete p.lang; await write("update", "members", mid, { lang, cvData: Object.assign({}, m.cvData || {}, p, { updatedAt: Date.now(), source: "admin" }) }); }
+  } catch (e) { return fail("Gagal menyimpan. Coba lagi."); }
+  closeModal(); toast("CV online tersimpan"); await loadAll();
+}
+function docModal(mid) {
+  if (!cvoCanEdit(mid)) return toast("Hanya pemilik profil atau admin yang bisa mengunggah dokumen.");
+  const y = new Date().getFullYear();
+  openModal("Unggah dokumen pendukung", `<p class="muted" style="font-size:.86rem;margin:0">Dokumen hanya bisa dilihat oleh Anda dan admin. Judul & tahun langsung masuk ke ringkasan profil dan CV.</p>
+    <form class="form" id="docform" novalidate>
+      <div class="field full"><label for="docfile">File (PDF atau foto, maks. 10 MB)</label><input type="file" id="docfile" accept="application/pdf,image/png,image/jpeg,image/webp"></div>
+      <div class="field"><label for="dockind">Jenis dokumen</label><select class="input" id="dockind">${Object.entries(DOC_KIND).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
+      <div class="field"><label for="docyear">Tahun</label><input class="input" id="docyear" type="number" min="1960" max="${y + 5}" value="${y}"></div>
+      <div class="field full"><label for="doctitle">Nama pelatihan / sertifikat</label><input class="input" id="doctitle" placeholder="mis. Training of Trainer WASH PMI"></div>
+      <div class="field full"><label for="docissuer">Penyelenggara / penerbit (opsional)</label><input class="input" id="docissuer" placeholder="mis. PMI Pusat, BNSP, IFRC"></div>
+      <p class="err field full" id="docerr" hidden></p></form>`,
+    `<button class="btn" data-act="close">Batal</button><button class="btn primary" data-act="doc-save" data-m="${mid}">Unggah</button>`, true);
+}
+async function docSave(btn, mid) {
+  const f = ($("#docfile") || {}).files && $("#docfile").files[0], v = id => (($("#" + id) || {}).value || "").trim(), err = $("#docerr");
+  const fail = t => { err.textContent = t; err.hidden = false; btn.disabled = false; btn.textContent = "Unggah"; };
+  if (!f) return fail("Pilih file dokumen.");
+  if (f.size > 10 * 1024 * 1024) return fail("File terlalu besar (maks. 10 MB).");
+  if (!/^(application\/pdf|image\/(png|jpe?g|webp))$/.test(f.type)) return fail("Format harus PDF, JPG, PNG, atau WEBP.");
+  const title = v("doctitle") || f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "); if (title.length < 2) return fail("Isi nama pelatihan / sertifikat.");
+  const year = parseInt(v("docyear")) || null;
+  btn.disabled = true; btn.textContent = "Mengunggah…";
+  const ext = (f.name.match(/\.([a-z0-9]+)$/i) || [, "pdf"])[1].toLowerCase(), path = `${mid}/${crypto.randomUUID()}.${ext}`;
+  const up = await sb.storage.from("docs").upload(path, f, { contentType: f.type, upsert: false }); if (up.error) return fail("Unggah gagal: " + up.error.message);
+  const ins = await sb.from("member_docs").insert({ member_id: mid, kind: v("dockind") || "lainnya", title: title.slice(0, 200), issuer: v("docissuer").slice(0, 120), year, path, mime: f.type, size: f.size });
+  if (ins.error) { await sb.storage.from("docs").remove([path]).catch(() => { }); return fail("Gagal menyimpan: " + ins.error.message); }
+  closeModal(); toast("Dokumen diunggah dan ditambahkan ke profil"); await loadDocs(); render();
+}
+async function docView(id, mid) {
+  const d = docsOf(mid).find(x => x.id === id); if (!d) return;
+  const r = await sb.storage.from("docs").createSignedUrl(d.path, 300); if (r.error || !r.data) return toast("Dokumen tidak bisa dibuka.");
+  window.open(r.data.signedUrl, "_blank", "noopener");
+}
+async function docDel(btn, id, mid) {
+  const d = docsOf(mid).find(x => x.id === id); if (!d) return; if (!arm(btn, "dd" + id, "Hapus?")) return;
+  const r = await sb.from("member_docs").delete().eq("id", id); if (r.error) return toast("Gagal menghapus.");
+  await sb.storage.from("docs").remove([d.path]).catch(() => { }); toast("Dokumen dihapus"); await loadDocs(); render();
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act; if (!(a.startsWith("cvo-") || a.startsWith("doc-"))) return;
+  e.preventDefault(); e.stopImmediatePropagation(); const mid = b.dataset.m;
+  if (a === "cvo-open") cvoModal(mid); else if (a === "cvo-save") cvoSave(b, mid);
+  else if (a === "doc-open") docModal(mid); else if (a === "doc-save") docSave(b, mid);
+  else if (a === "doc-view") docView(b.dataset.v, mid); else if (a === "doc-del") docDel(b, b.dataset.v, mid);
 }, true);
 
 boot();

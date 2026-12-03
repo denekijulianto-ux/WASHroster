@@ -77,6 +77,7 @@ async function loadAll(){
   S.uid=myId||"me";S.mcp=S.isAdmin?{}:null;
   S.meProfile={email:(S.session.user.email||"").toLowerCase(),name:""};
   S.geo=null;
+  if(typeof loadDocs==="function")await loadDocs();
   S.loaded=true;S.loadErr=false;render();
   if(S.isAdmin)startAutoSync();
 }

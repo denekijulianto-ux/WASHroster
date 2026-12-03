@@ -4,7 +4,7 @@
 const uuid = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 const today = () => new Date().toISOString().slice(0, 10);
-const db = { members: [], alerts: [], candidates: [], reports: [], settings: [], admins: [], broadcasts: [] };
+const db = { members: [], alerts: [], candidates: [], reports: [], settings: [], admins: [], broadcasts: [], member_docs: [] };
 const users = [{ id: "00000000-0000-0000-0000-0000000000aa", email: "admin@pmi.id", pw: "rahasia123" }];
 db.admins.push({ user_id: users[0].id, email: "admin@pmi.id", created_at: now() });
 window.__mockdb = db; window.__mockusers = users;
@@ -26,6 +26,7 @@ const canRead = (t, r) => {
   if (t === "settings") return r.key === "app" || (r.key === "wa_group" && !!me);
   if (t === "admins") return r.user_id === uid();
   if (t === "broadcasts") return false;
+  if (t === "member_docs") return !!me && r.member_id === me.id;
   return false;
 };
 const err = (message, code = "P0001") => ({ data: null, error: { message, code } });
@@ -34,9 +35,9 @@ const defaults = {
   alerts: () => ({ id: uuid(), kind: "bencana", focus: "", emergency: "", slots: 1, description: "", status: "terbuka", announce_at: null, announce_note: "", created_at: now() }),
   candidates: () => ({ card_override: {}, self_response: false, invited_at: null, answered_at: null, email_at: null, wa_at: null, card_no: null, selected_at: null, name: null, thumb: null }),
   reports: () => ({ seen: false, submitted_at: now(), metrics: {} }),
-  settings: () => ({}), admins: () => ({}),
+  settings: () => ({}), admins: () => ({}), member_docs: () => ({ id: uuid(), issuer: "", mime: "", size: 0, created_at: now() }),
 };
-const pk = { members: ["id"], alerts: ["id"], candidates: ["alert_id", "member_id"], reports: ["alert_id", "member_id"], settings: ["key"], admins: ["user_id"] };
+const pk = { member_docs: ["id"], members: ["id"], alerts: ["id"], candidates: ["alert_id", "member_id"], reports: ["alert_id", "member_id"], settings: ["key"], admins: ["user_id"] };
 function builder(t) {
   let op = "select", payload = null; const filters = [];
   const b = {
@@ -50,7 +51,8 @@ function builder(t) {
   function run() {
     const rows = db[t]; const match = r => filters.every(f => f(r));
     if (op === "select") return { data: JSON.parse(JSON.stringify(rows.filter(r => canRead(t, r) && match(r)))), error: null };
-    if (!isAdmin()) return err("new row violates row-level security policy", "42501");
+    const me = myMember(), ownDoc = t === "member_docs" && me && (op === "delete" ? rows.filter(match).every(r => r.member_id === me.id) : [].concat(payload).every(p => p.member_id === me.id));
+    if (!isAdmin() && !ownDoc) return err("new row violates row-level security policy", "42501");
     if (op === "insert" || op === "upsert") {
       for (const p of [].concat(payload)) {
         const ex = rows.find(r => pk[t].every(k => p[k] !== undefined && r[k] === p[k]));
@@ -66,6 +68,7 @@ function builder(t) {
   return b;
 }
 const rpcs = {
+  save_my_cv({ p }) { const m = myMember(); if (!m) return err("Profil tidak ditemukan"); const allowed = ["position", "education", "study", "experience", "wants", "confident", "trainings", "certs", "skills_extra", "activity", "contribution", "field_history"]; const clean = {}; allowed.forEach(k => { if (k in p) clean[k] = String(p[k] || ""); }); m.cv_data = Object.assign({}, m.cv_data || {}, clean, { updatedAt: Date.now(), source: "anggota" }); if ("lang" in p) m.lang = p.lang; return { data: m, error: null }; },
   roster_geo_stats() { if (!uid() || (!isAdmin() && !myMember())) return { data: [], error: null }; const g = {}; db.members.forEach(m => { const k = [m.province || "", m.level, m.status].join("|"); g[k] = (g[k] || 0) + 1; }); return { data: Object.entries(g).map(([k, n]) => { const [province, level, status] = k.split("|"); return { province, level, status, n }; }), error: null }; },
   app_settings() { const s = db.settings.find(x => x.key === "app"); return { data: s ? s.value : {}, error: null }; },
   save_my_profile({ p }) {
@@ -103,7 +106,9 @@ export function createClient() {
     from: t => builder(t),
     rpc: async (n, args) => rpcs[n](args || {}),
     channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {},
-    storage: { from: () => ({ upload: async (path, blob) => { window.__lastBlob = blob; return { data: { path }, error: null }; }, getPublicUrl: () => ({ data: { publicUrl: URL.createObjectURL(window.__lastBlob) } }) }) },
+    storage: { from: (bucket) => ({ upload: async (path, blob) => { window.__lastBlob = blob; (window.__mockfiles = window.__mockfiles || {})[bucket + "/" + path] = blob; return { data: { path }, error: null }; }, getPublicUrl: () => ({ data: { publicUrl: URL.createObjectURL(window.__lastBlob) } }),
+      createSignedUrl: async (path) => { const b = (window.__mockfiles || {})[bucket + "/" + path]; window.__lastSigned = path; return b ? { data: { signedUrl: URL.createObjectURL(b) }, error: null } : { data: null, error: { message: "not found" } }; },
+      remove: async (paths) => { paths.forEach(p => { delete (window.__mockfiles || {})[bucket + "/" + p]; }); return { data: null, error: null }; } }) },
     auth: {
       getSession: async () => ({ data: { session } }),
       onAuthStateChange: f => { listeners.push(f); return { data: { subscription: { unsubscribe() {} } } }; },

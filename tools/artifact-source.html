@@ -74,6 +74,10 @@ a{color:var(--teal)}
 .cvuchk{display:flex;align-items:center;gap:8px;font-size:.9rem}
 .cvucols{display:grid;grid-template-columns:1fr 1.3fr;gap:12px}.cvucur .pre{font-size:.82rem;color:var(--muted);max-height:140px;overflow:auto}
 @media (max-width:700px){.cvucols{grid-template-columns:1fr}}
+.cvbar{height:8px;border-radius:99px;background:var(--teal-soft);overflow:hidden;margin-bottom:10px}.cvbar i{display:block;height:100%;background:linear-gradient(90deg,#4C93E6,#17478C);border-radius:99px}
+.doclist{display:flex;flex-direction:column;margin-top:10px}.docrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.docrow:first-child{border-top:0}
+.docti{flex:1;min-width:0;display:flex;flex-direction:column}.docti b{font-size:.88rem;overflow-wrap:anywhere}
+#m-cv details.more{margin-top:12px}
 .ann-prep{margin:0;font-size:.86rem;line-height:1.55;padding:10px 12px;border-radius:10px;background:var(--teal-soft);color:var(--ink)}
 .ann-yes{background:var(--teal-soft);color:var(--teal);font-weight:600;border-radius:8px;padding:8px 10px;font-size:.88rem}
 .annlist{display:flex;flex-wrap:wrap;gap:8px}
@@ -566,7 +570,10 @@ const KINDS={bencana:"Bencana",non_bencana:"Non bencana"};
 const NONB=["Pelatihan","Workshop","Simulasi","Asesmen/Survei","Fasilitasi kegiatan","Lainnya"];
 const CAT_CODE={"banjir":"BJR","gempa bumi":"GMP","tsunami":"TSN","erupsi gunung api":"ERP","tanah longsor":"LGS","kekeringan":"KKR","kebakaran":"KBR","wabah penyakit":"WBH","pengungsian":"PGS","pelatihan":"PLT","workshop":"WSP","simulasi":"SML","asesmen/survei":"ASM","fasilitasi kegiatan":"FSL"};
 function catCodeOf(a){if(a&&a.catCode)return a.catCode;const k=String((a&&a.emergency)||"").toLowerCase();if(CAT_CODE[k])return CAT_CODE[k];if(k==="lainnya")return kindOf(a)==="non_bencana"?"LNB":"LBN";const t=String((a&&a.emergency)||"").replace(/[^A-Za-z]/g,"").slice(0,3).toUpperCase();return t||(kindOf(a)==="non_bencana"?"NBN":"BNC")}
-function mx(m){const X=Object.assign({},(m&&m.extra)||{}),C=(m&&m.cvData)||{};Object.keys(C).forEach(k=>{if(!["updatedAt","source","file"].includes(k)&&C[k]!==""&&C[k]!=null)X[k]=C[k]});return X}
+function mx(m){const X=Object.assign({},(m&&m.extra)||{}),C=(m&&m.cvData)||{};Object.keys(C).forEach(k=>{if(!["updatedAt","source","file"].includes(k)&&C[k]!==""&&C[k]!=null)X[k]=Array.isArray(C[k])?C[k].join("\n"):C[k]});
+  const docs=m&&m.id&&typeof docsOf==="function"?docsOf(m.id):[];if(docs.length){const add=(k,list)=>{const have=String(X[k]||"").toLowerCase();const lines=list.map(docLine).filter(t=>!have.includes(String(t).toLowerCase().split(" (")[0]));if(lines.length)X[k]=[X[k],...lines].filter(Boolean).join("\n")};
+    add("trainings",docs.filter(d=>d.kind==="pelatihan"||d.kind==="tot").map(d=>d.kind==="tot"&&!/\b(tot|tof|pelatih|fasilitator|trainer|instruktur)\b/i.test(d.title)?Object.assign({},d,{title:"TOT "+d.title}):d));add("certs",docs.filter(d=>d.kind==="sertifikat"||d.kind==="lainnya"))}
+  return X}
 const kindOf=a=>a&&a.kind==="non_bencana"?"non_bencana":"bencana";
 const subLabel=a=>kindOf(a)==="non_bencana"?"Jenis kegiatan":"Jenis bencana";
 const NB_POS=["Fasilitator","Peserta","Narasumber/Pembicara","Panitia/Penyelenggara","Asesor","Moderator","Notulis/Dokumentasi","Lainnya"];
@@ -842,6 +849,7 @@ function vMemberHome(){
     <p class="lead" style="margin:0;font-size:.86rem">No. MIS (SIAMO): <b class="mono">${esc(m.mis||"belum diisi")}</b>${m.mis?"":` · <a href="#" data-act="edit-self" style="color:inherit">lengkapi</a>`}</p>
     <p class="lead" style="margin:0;font-size:.86rem">${I.mail.replace("<svg",'<svg width="14" height="14" style="vertical-align:-2px"')} ${esc(m.email||"-")}${m.phone?" · WA +"+waNum(m.phone):""}</p>
     <div class="row" style="gap:8px">${pill(MSTAT,m.status)}<button class="btn sm" data-act="edit-self">${I.edit}Ubah profil</button><button class="btn sm" data-act="cv-open" data-m="${S.uid}">${I.dl}CV saya</button>${m.status==="tersedia"?`<button class="btn sm" data-act="avail" data-v="tidak">Tandai tidak tersedia</button>`:m.status==="tidak"?`<button class="btn sm" data-act="avail" data-v="tersedia">Tandai tersedia</button>`:""}</div></div></div></section>
+  ${typeof cvoCard==="function"?cvoCard(m):""}
   ${typeof washpediaHTML==="function"?washpediaHTML():""}
   ${typeof waGroupJoinHTML==="function"?waGroupJoinHTML():""}
   ${anns.length?`<section class="card" id="m-ann"><div class="card-h"><h2>Pengumuman anggota terpilih</h2>${anns.filter(a=>a.announce.at>(S.annSeen||0)).length?`<span class="pill teal">${anns.filter(a=>a.announce.at>(S.annSeen||0)).length} baru</span>`:""}</div><div class="card-b">${anns.slice(0,6).map(a=>annCard(a,{member:true})).join("")}</div></section>`:""}
@@ -917,6 +925,7 @@ function memberInspector(){
   return `<div class="isec"><div class="row" style="align-items:flex-start;gap:14px;flex-wrap:nowrap">${av(m,"lg")}<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div class="row" style="gap:6px">${pill(MSTAT,m.status)}${pill(SRC,srcOf(m))}${sampleTag(m)}</div><h2>${esc(m.name)}</h2><p class="muted" style="font-size:.86rem">${esc(m.role)}<br>${esc(m.level||"")}</p></div></div>
    <div class="row" style="gap:6px"><button class="btn sm primary" data-act="cv-open" data-m="${id}">${I.dl}Cetak CV</button><button class="btn sm" data-act="cvu-open" data-m="${id}">${I.up}Upload CV</button><button class="btn sm" data-act="edit-member" data-m="${id}">${I.edit}Ubah</button><button class="btn sm ghost danger" data-act="del-member" data-m="${id}">Hapus</button></div>${m.account?`<div class="row" style="gap:6px;align-items:center"><span class="muted" style="font-size:.8rem">${m.hasPassword?"Sudah memakai password.":"Belum membuat password."}</span>${m.hasPassword?`<button class="btn sm" data-act="reset-login" data-m="${id}">Reset akses login</button>`:""}</div>`:""}</div>
    <div class="isec"><span class="lbl-up">Ringkasan profil</span>${memberSummary(m)}</div>
+   ${typeof docsInspector==="function"?docsInspector(id):""}
    ${(()=>{const ms=matchesFor(m);return ms.length?`<div class="isec"><span class="lbl-up">Kecocokan dengan penugasan tersedia (${ms.length})</span>${ms.map(x=>recRow(m,x.a,x.r,true)).join("")}</div>`:`<div class="isec"><span class="lbl-up">Kecocokan dengan penugasan</span><p class="muted" style="font-size:.86rem">Belum ada alert terbuka. Kecocokan muncul otomatis saat ada alert baru.</p></div>`})()}
    <div class="isec"><span class="lbl-up">Kontak</span>${m.phone?`<div class="copyline"><span style="width:16px;color:#128C4A;display:inline-flex">${I.wa}</span><code>+${waNum(m.phone)}</code><button class="btn sm ghost" data-act="copytxt" data-t="+${waNum(m.phone)}">${I.copy}</button></div>`:""}${m.email?`<div class="copyline"><span style="width:16px;display:inline-flex">${I.mail}</span><code>${esc(m.email)}</code><button class="btn sm ghost" data-act="copytxt" data-t="${esc(m.email)}">${I.copy}</button></div>`:""}${!m.phone&&!m.email?`<p class="muted">Belum ada kontak.</p>`:""}</div>
    <div class="isec"><span class="lbl-up">Profil</span><dl class="kv"><dt>No. MIS (SIAMO)</dt><dd class="mono">${esc(m.mis||"-")}</dd><dt>Provinsi</dt><dd>${esc(m.province||"-")}</dd><dt>Asal Markas PMI</dt><dd>${esc(m.chapter||"-")}</dd><dt>Keahlian</dt><dd class="pre">${esc(m.skills||"-")}</dd><dt>Bahasa</dt><dd>${esc(m.lang||"-")}</dd><dt>Terdaftar</dt><dd>${m.createdAt?stampT(m.createdAt):"-"}</dd></dl></div>
@@ -1053,17 +1062,17 @@ function memberSummary(m){
   const X=mx(m),past=[];alerts().forEach(a=>{const c=(a.cand||{})[m.id];if(c&&c.state==="terpilih")past.push(a)});past.sort((x,y)=>(y.start||"").localeCompare(x.start||""));
   const nb=past.filter(a=>kindOf(a)==="non_bencana").length,b=past.length-nb,now=past.find(a=>phase(a)!=="selesai"&&a.start<=today());
   const wp=washProfile(m);
-  const miss=[!m.photo&&"foto",!m.mis&&"No. MIS",!m.chapter&&"asal markas",!m.skills&&"keahlian",!m.phone&&"nomor WA",!m.email&&"email"].filter(Boolean);
+  const miss=[!m.photo&&"foto",!m.mis&&"No. MIS",!m.chapter&&"asal markas",!(m.skills||X.trainings||X.certs||X.skills_extra)&&"keahlian/pelatihan",!m.phone&&"nomor WA",!m.email&&"email"].filter(Boolean);
   const reps=Object.keys(m.reports||{}).length,from=[m.chapter,m.province].filter(Boolean).map(esc).join(", ");
   const LV={"Relawan (KSR/TSR)":"teal","Staf PMI":"ok","Pengurus PMI":"red","Team Leader":"red"};
-  const head=`<div class="memb"><span class="pill ${LV[m.level]||"teal"}">${esc(m.level||"Anggota")}</span>${X.position?`<span class="muted">Posisi/jabatan di PMI (isian Form/CV): <b style="color:var(--ink)">${esc(X.position)}</b></span>`:`<span class="muted">Posisi/jabatan di PMI belum diisi di Form.</span>`}</div>`;
+  const head=`<div class="memb"><span class="pill ${LV[m.level]||"teal"}">${esc(m.level||"Anggota")}</span>${X.position?`<span class="muted">Posisi/jabatan di PMI (isian Form/CV): <b style="color:var(--ink)">${esc(X.position)}</b></span>`:`<span class="muted">Posisi/jabatan di PMI belum diisi.</span>`}</div>`;
   const out=[];
   out.push(`<b>${esc(m.name)}</b> adalah <b>${esc(m.level||"anggota roster")}</b>${X.position&&X.position.toLowerCase()!==String(m.level||"").toLowerCase()?` (${esc(X.position)})`:""}${from?" dari "+from:""}, dengan profil WASH <b>${esc(m.role)}</b>.`);
   if(X.experience)out.push(`Pengalaman kemanusiaan bersama PMI: <b>${esc(X.experience)}</b>.`);
   out.push(past.length?`Lewat roster: <b>${past.length} penugasan</b> (${b} bencana, ${nb} non bencana), terakhir ${esc(past[0].role)} — ${esc(past[0].title)}.`:"Belum pernah ditugaskan lewat roster.");
   if(reps)out.push(`Sudah mengirim ${reps} laporan pasca penugasan.`);
   out.push(m.status==="tersedia"?"Saat ini <b>tersedia</b> untuk ditugaskan.":m.status==="ditugaskan"?`Sedang <b>bertugas</b>${now?" di "+esc(now.code):""}.`:"Sedang menandai diri <b>tidak tersedia</b>.");
-  const act=X.activity||X.contribution?`<div class="actbox"><span class="lbl-up" style="font-size:.68rem">Aktivitas keseharian &amp; di masyarakat</span>${X.activity?`<p class="pre">${esc(X.activity)}</p>`:""}${X.contribution?`<details class="more"><summary>Kontribusi pada kegiatan tersebut</summary><p class="pre">${esc(X.contribution)}</p></details>`:""}</div>`:`<p class="muted" style="font-size:.84rem">Aktivitas keseharian belum diisi di Form.</p>`;
+  const act=X.activity||X.contribution?`<div class="actbox"><span class="lbl-up" style="font-size:.68rem">Aktivitas keseharian &amp; di masyarakat</span>${X.activity?`<p class="pre">${esc(X.activity)}</p>`:""}${X.contribution?`<details class="more"><summary>Kontribusi pada kegiatan tersebut</summary><p class="pre">${esc(X.contribution)}</p></details>`:""}</div>`:`<p class="muted" style="font-size:.84rem">Aktivitas keseharian belum diisi.</p>`;
   const fh=fieldHistory(X);
   const fhHTML=fh.length?`<div class="actbox" style="background:color-mix(in srgb,var(--danger,#C8102E) 7%,transparent)"><span class="lbl-up" style="font-size:.68rem">Pengalaman lapangan (dari isian Form/CV)</span><ul class="fh">${fh.map(t=>`<li>${esc(t)}</li>`).join("")}</ul><span class="muted" style="font-size:.74rem">Dikutip otomatis dari jawaban aktivitas/kontribusi di Form dan dari CV yang diunggah admin.</span></div>`:"";
   const bg=[["Pendidikan",[X.education,X.study].filter(Boolean).join(" — ")],["Ingin bertugas di",X.wants],["Percaya diri di",X.confident],["Pelatihan",X.trainings],["Sertifikasi",X.certs],["Skill tambahan",X.skills_extra]].filter(([,v])=>v);
@@ -1071,7 +1080,8 @@ function memberSummary(m){
   const wash=[wrow("Respon layanan WASH","red",wp.resp),wrow("Melatih/mengajar WASH","red",wp.teach),wrow("Pelatihan/kegiatan WASH","teal",wp.train.concat(wp.act))].join("");
   const extra=[wrow("Nilai tambah: melatih/TOT non-WASH","off",wp.nonTeach),wrow("Nilai tambah: respon non-WASH","off",wp.nonResp)].join("");
   const str=[`<div class="wbox"><span class="lbl-up" style="font-size:.68rem">Penilaian pengalaman WASH</span>${wash||`<p class="muted" style="font-size:.84rem;margin:0">Belum ada bukti respon atau melatih di layanan WASH pada isian Form/profil.</p>`}${extra}</div>`];
-  const cvNote=m.cvData&&m.cvData.updatedAt?`<p class="muted" style="font-size:.76rem;margin:0">📄 Dilengkapi dari CV${m.cvData.file?" ("+esc(m.cvData.file)+")":""} · ${stampT(m.cvData.updatedAt)}</p>`:"";
+  const nd=typeof docsOf==="function"?docsOf(m.id).length:0;
+  const cvNote=(m.cvData&&m.cvData.updatedAt?`<p class="muted" style="font-size:.76rem;margin:0">📄 ${m.cvData.source==="anggota"?"Diperbarui anggota (CV online)":m.cvData.source==="admin"?"Diperbarui admin":"Dilengkapi dari CV"}${m.cvData.file?" ("+esc(m.cvData.file)+")":""} · ${stampT(m.cvData.updatedAt)}</p>`:"")+(nd?`<p class="muted" style="font-size:.76rem;margin:0">📎 ${nd} dokumen pendukung terunggah</p>`:"");
   return `${head}${cvNote}<p style="font-size:.9rem;line-height:1.55">${out.join(" ")}</p>${fhHTML}${act}
     ${bg.length?`<dl class="kv bgkv">${bg.map(([k,v])=>`<dt>${k}</dt><dd class="pre">${esc(v)}</dd>`).join("")}</dl>`:""}
     ${str.join("")}${miss.length?`<p class="note" style="font-size:.82rem">Data belum lengkap: ${miss.join(", ")}. Profil lengkap membuat rekomendasi lebih tepat.</p>`:""}`}
