@@ -5,7 +5,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import mammoth from "npm:mammoth@1.8.0";
-import { extractText, getDocumentProxy } from "npm:unpdf@0.12.1";
+import { getDocumentProxy } from "npm:unpdf@0.12.1";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -57,34 +57,68 @@ Tulis dalam bahasa Indonesia. Pertahankan nama pelatihan, sertifikasi, institusi
 Untuk riwayat lapangan dan kontribusi, tonjolkan pengalaman layanan WASH (air bersih, sanitasi, promosi kebersihan, kualitas air, pengendalian vektor) serta pengalaman melatih/memfasilitasi WASH.`;
 
 // ---------- pembaca sederhana (tanpa kunci API) ----------
+// Teks PDF disusun ulang per baris dari posisi tiap potongan teks (extractText biasa menggabungkan semuanya jadi satu baris).
+async function pdfText(bytes: Uint8Array) {
+  const pdf = await getDocumentProxy(bytes); const out: string[] = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const tc = await (await pdf.getPage(n)).getTextContent(); let line = "", lastY: number | null = null;
+    for (const it of tc.items as { str?: string; hasEOL?: boolean; transform?: number[] }[]) {
+      const y = it.transform ? it.transform[5] : lastY;
+      if (lastY !== null && y !== null && Math.abs((y as number) - lastY) > 2 && line.trim()) { out.push(line.trim()); line = ""; }
+      if (it.str) line += (line && !line.endsWith(" ") && !it.str.startsWith(" ") ? " " : "") + it.str;
+      if (it.hasEOL && line.trim()) { out.push(line.trim()); line = ""; }
+      lastY = y as number;
+    }
+    if (line.trim()) out.push(line.trim());
+  }
+  return out.join("\n");
+}
+const HEADS: [string, RegExp][] = [
+  ["education", /^(riwayat\s+)?(pendidikan|education)(\s+(formal|terakhir))?\b/i],
+  ["trainings", /^(riwayat\s+)?(pelatihan|training|kursus|diklat|pendidikan non[- ]?formal)\b/i],
+  ["certs", /^(sertifikasi|sertifikat|certifications?|certificates?|lisensi)\b/i],
+  ["field_history", /^(riwayat\s+|pengalaman\s+)?(pengalaman|penugasan|pekerjaan|organisasi|experience|work experience|employment|kegiatan|deployment)/i],
+  ["skills_extra", /^(keahlian|keterampilan|kemampuan|skills?|kompetensi)\b/i],
+  ["languages", /^(bahasa|languages?)\b/i],
+  ["activity", /^(profil|ringkasan|tentang saya|summary|profile|objective|deskripsi diri)\b/i],
+  ["_skip", /^(data pribadi|informasi pribadi|personal|kontak|contact|referensi|references?|hobi|hobby)\b/i],
+];
 function heuristic(text: string) {
-  const out: Record<string, unknown> = Object.fromEntries(FIELDS.map((f) => [f, ["trainings", "certs", "skills_extra", "languages", "field_history"].includes(f) ? [] : ""]));
+  const ARR = ["trainings", "certs", "skills_extra", "languages", "field_history"];
+  const out: Record<string, unknown> = Object.fromEntries(FIELDS.map((f) => [f, ARR.includes(f) ? [] : ""]));
   const t = text.replace(/\r/g, "");
   const email = t.match(/[\w.+-]+@[\w-]+\.[\w.-]+/); if (email) out.email = email[0];
-  const phone = t.match(/(\+?62|0)8[\d\s-]{7,14}\d/); if (phone) out.phone = phone[0].replace(/[\s-]/g, "");
+  const phone = t.match(/(\+?62|0)\s?8[\d\s-]{7,14}\d/); if (phone) out.phone = phone[0].replace(/[\s-]/g, "");
   const lines = t.split("\n").map((l) => l.trim()).filter(Boolean);
-  if (lines[0] && lines[0].length < 70 && !/@|\d{5}/.test(lines[0])) out.name = lines[0];
-  const H: [string, RegExp][] = [
-    ["education", /^(pendidikan|riwayat pendidikan|education)\b/i],
-    ["trainings", /^(pelatihan|riwayat pelatihan|training|kursus|diklat)\b/i],
-    ["certs", /^(sertifikasi|sertifikat|certification|certificates?)\b/i],
-    ["field_history", /^(pengalaman|riwayat (pekerjaan|organisasi|penugasan)|experience|work experience|organisasi)\b/i],
-    ["skills_extra", /^(keahlian|keterampilan|skills?|kompetensi)\b/i],
-    ["languages", /^(bahasa|languages?)\b/i],
-    ["activity", /^(profil|ringkasan|tentang saya|summary|profile|objective)\b/i],
-  ];
+  const first = lines.find((l) => l.length > 3 && l.length < 70 && !/@|\d{5}|curriculum|daftar riwayat|^cv$/i.test(l));
+  if (first) { const nx = lines[lines.indexOf(first) + 1] || ""; out.name = (/,\s*$/.test(first) && /^[A-Za-z.,\s]{2,14}$/.test(nx) ? first + " " + nx : first).replace(/\s+/g, " "); }
   let cur = ""; const buckets: Record<string, string[]> = {};
   for (const l of lines) {
-    const h = H.find(([, rx]) => rx.test(l) && l.length < 45);
-    if (h) { cur = h[0]; continue; }
-    if (cur) (buckets[cur] = buckets[cur] || []).push(l.replace(/^[•\-*–]\s*/, ""));
+    const bare = l.replace(/[:：]\s*$/, "");
+    const h = HEADS.find(([, rx]) => rx.test(bare)) ;
+    if (h && (bare.length < 45 || /[:：]/.test(l.slice(0, 45)))) {
+      cur = h[0]; const rest = l.includes(":") ? l.slice(l.indexOf(":") + 1).trim() : "";
+      if (rest && cur !== "_skip") (buckets[cur] = buckets[cur] || []).push(rest);
+      if (/pelatihan.*sertifikasi|sertifikasi.*pelatihan|training.*certif/i.test(bare)) cur = "trainings";
+      continue;
+    }
+    if (cur && cur !== "_skip") (buckets[cur] = buckets[cur] || []).push(l.replace(/^[•\-*–·▪●○]\s*/, ""));
   }
-  if (buckets.education) { const ed = buckets.education.join(" "); const lv = ed.match(/\b(S3|S2|S1|D4|D3|D2|D1|SMA|SMK|SMP)\b/); out.education = lv ? lv[1] : ""; out.study = buckets.education.slice(0, 2).join("; "); }
-  for (const k of ["trainings", "certs", "skills_extra", "languages", "field_history"]) if (buckets[k]) out[k] = buckets[k].flatMap((x) => k === "skills_extra" || k === "languages" ? x.split(/,\s*/) : [x]).filter((x) => x.length > 1).slice(0, 30);
-  if (buckets.activity) out.activity = buckets.activity.join(" ").slice(0, 600);
-  const mis = t.match(/(MIS|SIAMO)[^\d]{0,12}(\d[\d.\-]{5,})/i); if (mis) out.mis = mis[2];
+  // butir sertifikat yang tercampur di bagian pelatihan
+  if (buckets.trainings) { const c = buckets.trainings.filter((x) => /sertifika|certif|bnsp|lisensi/i.test(x)); if (c.length) { buckets.certs = (buckets.certs || []).concat(c); buckets.trainings = buckets.trainings.filter((x) => !c.includes(x)); } }
+  // tanpa judul bagian: cari baris pelatihan / pengalaman lapangan di seluruh teks
+  if (!buckets.trainings) { const tr = lines.filter((x) => /\b(pelatihan|training|tot|tof|diklat|kursus|workshop)\b/i.test(x) && /\b(19|20)\d{2}\b/.test(x) && x.length < 140); if (tr.length) buckets.trainings = tr; }
+  if (!buckets.field_history) { const fh = lines.filter((x) => /\b(19|20)\d{2}\b/.test(x) && /(respon|tanggap darurat|gempa|banjir|tsunami|longsor|erupsi|posko|pengungsi|fasilitator|koordinator|operator|relawan|staf|ditugaskan|penugasan)/i.test(x) && x.length < 180); if (fh.length) buckets.field_history = fh; }
+  if (buckets.education) { const ed = buckets.education.join(" "); const lv = ed.match(/\b(S3|S2|S1|D4|D3|D2|D1|SMA|SMK|SMP|Sarjana|Magister|Diploma)\b/i); out.education = lv ? lv[1] : ""; out.study = buckets.education.slice(0, 3).join("; "); }
+  for (const k of ARR) if (buckets[k]) out[k] = [...new Set(buckets[k].flatMap((x) => k === "skills_extra" || k === "languages" ? x.split(/,\s*|\s+dan\s+/) : [x]).map((x) => x.trim()).filter((x) => x.length > 1))].slice(0, 30);
+  if (buckets.activity) out.activity = buckets.activity.join(" ").slice(0, 700);
+  const mis = t.match(/(MIS|SIAMO|No\.?\s*anggota)[^\d]{0,14}(\d[\d.\-]{5,})/i); if (mis) out.mis = mis[2];
+  const pos = t.match(/\b(staf|staff|relawan|pengurus|ksr|tsr|kepala markas|ketua)\b[^.\n]{0,70}\b(pmi|palang merah)[^.\n]{0,50}/i); if (pos) out.position = pos[0].trim();
+  const exp = t.match(/(pengalaman|berpengalaman)[^.]{0,40}?(\d{1,2})\s*tahun/i); if (exp) out.experience = exp[2] + " tahun";
+  const prov = t.match(/(provinsi|prov\.)\s+([A-Z][a-zA-Z]+(\s+[A-Z][a-zA-Z]+){0,2})/); if (prov) out.province = prov[2];
+  const ch = t.match(/\bPMI\s+(Kota|Kabupaten|Kab\.?|Provinsi|Prov\.?)\s+[A-Z][a-zA-Z]+(\s+[A-Z][a-zA-Z]+)?/); if (ch) out.chapter = ch[0];
   const lv = t.toLowerCase();
-  out.level = /pengurus/.test(lv) ? "Pengurus PMI" : /\bstaf\b|staff/.test(lv) ? "Staf PMI" : /\bksr\b|\btsr\b|relawan/.test(lv) ? "Relawan (KSR/TSR)" : "";
+  out.level = /\bpengurus\b/.test(lv) ? "Pengurus PMI" : /\bstaf\b|\bstaff\b/.test(lv) ? "Staf PMI" : /\bksr\b|\btsr\b|relawan/.test(lv) ? "Relawan (KSR/TSR)" : "";
   return out;
 }
 
@@ -116,7 +150,7 @@ Deno.serve(async (req) => {
   const key = env("ANTHROPIC_API_KEY");
   if (!key) {
     if (isImg) return json({ error: "needs_ai", detail: "CV berupa gambar hanya bisa dibaca bila ANTHROPIC_API_KEY sudah diisi." }, 422);
-    if (isPdf) { try { const pdf = await getDocumentProxy(bytes); text = (await extractText(pdf, { mergePages: true })).text as string; } catch { return json({ error: "unreadable" }, 422); } }
+    if (isPdf) { try { text = await pdfText(bytes); } catch { return json({ error: "unreadable" }, 422); } }
     if (!text.trim()) return json({ error: "empty_text" }, 422);
     return json({ ok: true, mode: "basic", fields: heuristic(text) });
   }
