@@ -53,119 +53,115 @@ const CVI = {
   heart: '<path d="M12 20s-7-4.5-9-9a4.5 4.5 0 0 1 9-3 4.5 4.5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
 };
 const cvIco = k => `<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CVI[k]}</svg></span>`;
-// Tingkat kemampuan dari bukti yang tercatat (bukan angka karangan).
-function cvSkillLevels(m, d) {
-  const ev = [].concat(d.w.resp, d.w.teach, d.w.train, d.w.act, d.trainings.map(x => x.t), d.certs.map(x => x.t)).join("\n").toLowerCase();
-  const roster = d.asg.map(x => (x.a.role + " " + x.a.title).toLowerCase()).join("\n");
-  return d.comp.slice(0, 9).map(c => {
-    const words = c.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3 && !["layanan", "situasi", "darurat", "penugasan", "kegiatan", "bencana"].includes(w));
-    const hits = words.length ? ev.split("\n").filter(l => words.some(w => l.includes(w))).length : 0;
-    let lv = 1 + (c === m.role ? 1 : 0) + Math.min(2, hits) + (words.some(w => roster.includes(w)) ? 1 : 0);
-    if (/respon layanan wash/i.test(c)) lv = 1 + Math.min(3, d.w.resp.length); if (/fasilitasi & pelatihan wash/i.test(c)) lv = 1 + Math.min(3, d.w.teach.length);
-    lv = Math.max(1, Math.min(4, lv)); return { c, lv, label: ["Dasar", "Menengah", "Mahir", "Ahli"][lv - 1], pct: [38, 60, 80, 96][lv - 1] };
+// Pengalaman mobilisasi bersama PMI, dikelompokkan: bencana / non bencana.
+const CV_DIS = /(bencana|gempa|banjir|tsunami|erupsi|longsor|kekeringan|kebakaran|pengungsi|posko|tanggap darurat|\btdb\b|respon|wabah|covid|pandemi|huntara|darurat|siklon|angin puting)/i;
+function cvMobilisasi(d) {
+  const bencana = [], non = [], seen = new Set(), norm = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, "");
+  d.asg.forEach(({ a, c, rep }) => {
+    const it = { t: a.role, sub: [a.title, a.location].filter(Boolean).join(" · "), when: `${fmt(a.start)} – ${fmt(endOf(a))}`, y: +String(a.start).slice(0, 4),
+      pts: [`${a.emergency || KINDS[kindOf(a)]} · ${a.dur} hari · No. kartu ${c.cardNo || a.code}`].concat(rep && rep.summary ? [rep.summary] : []), roster: 1 };
+    seen.add(norm(a.role + a.title)); (kindOf(a) === "bencana" ? bencana : non).push(it);
   });
-}
-function cvTimeline(d) {
-  const items = d.asg.map(({ a, c, rep }) => ({ t: a.role, sub: `${a.title} · ${a.location}`, when: `${fmt(a.start)} – ${fmt(endOf(a))}`, y: +String(a.start).slice(0, 4), pts: [`${KINDS[kindOf(a)]}${a.emergency ? " · " + a.emergency : ""} · ${a.dur} hari · No. kartu ${c.cardNo || a.code}`].concat(rep && rep.summary ? [rep.summary] : []), roster: true }));
-  const norm = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ""), seen = new Set();
-  const addLine = x => { x = String(x || "").trim(); const k = norm(x).slice(0, 60); if (!x || seen.has(k)) return; seen.add(k);
-    const [head, ...rest] = x.split(/\s+[—–-]\s+/), y = cvYear(x), sub = rest.join(" — ");
-    items.push({ t: head.length > 90 ? head.slice(0, 88) + "…" : head, sub, when: y && !sub.includes(String(y)) && !head.includes(String(y)) ? String(y) : "", y: y || 0, pts: [] }); };
+  const addLine = x => { x = String(x || "").trim(); const k = norm(x).slice(0, 70); if (!x || x.length < 4 || seen.has(k)) return; seen.add(k);
+    const [head, ...rest] = x.split(/\s+[—–]\s+|\s+-\s+/), y = cvYear(x), sub = rest.join(" — ");
+    const it = { t: head, sub, when: y && !x.includes(String(y)) ? String(y) : "", y: y || 0, pts: [], roster: 0 };
+    (CV_DIS.test(x) ? bencana : non).push(it); };
   String(d.X.field_history || "").split(/\n+/).forEach(addLine);
-  d.field.slice(0, 6).forEach(addLine);
-  return items.sort((a, b) => (b.roster - a.roster) || (b.y - a.y)).slice(0, 9);
+  d.field.forEach(addLine);
+  const ord = (a, b) => (b.roster - a.roster) || (b.y - a.y);
+  return { bencana: bencana.sort(ord), non: non.sort(ord) };
 }
+const cvStripYear = t => String(t).replace(/[\s,–-]*\(?\b(19|20)\d{2}(\s*[–-]\s*(19|20)\d{2})?\)?\s*$/, "").trim() || String(t);
+const cvYears = t => (String(t).match(/\b(19|20)\d{2}(\s*[–-]\s*(19|20)\d{2})?\)?\s*$/) || [""])[0].replace(/\)$/, "").trim();
 async function cvHTML(m) {
-  const d = cvData(m), X = d.X, e = esc;
-  const parts = String(m.name || "").trim().split(/\s+/);
-  const lvl = cvSkillLevels(m, d), tl = cvTimeline(d);
+  const d = cvData(m), X = d.X, e = esc, mob = cvMobilisasi(d);
   const role2 = [m.role, m.level].filter(Boolean).join(" · ");
   let qr = "";
   try { qr = await QRCode.toDataURL(`MECARD:N:${String(m.name || "").replace(/[;:,]/g, " ")};${m.phone ? "TEL:+" + waNum(m.phone) + ";" : ""}${m.email ? "EMAIL:" + m.email + ";" : ""}NOTE:Roster WASH PMI;;`, { margin: 1, width: 240, color: { dark: "#13233A", light: "#ffffff" } }); } catch (err) { }
   const photo = m.photo ? `<img src="${e(m.photo)}" alt="">` : `<div class="ini">${e(initials(m.name || "?"))}</div>`;
   const card = (ico, title, body, cls) => body ? `<section class="card ${cls || ""}"><h2>${cvIco(ico)}<span>${title}</span></h2>${body}</section>` : "";
-  const tlHTML = tl.length ? `<div class="tl">${tl.map(it => `<div class="ti"><b>${e(it.t)}</b>${it.sub || it.when ? `<div class="red">${e(it.sub)}${it.sub && it.when ? " | " : ""}${e(it.when)}</div>` : ""}${it.pts.length ? `<ul>${it.pts.map(p => `<li>${e(p)}</li>`).join("")}</ul>` : ""}</div>`).join("")}</div>` : "";
+  const tl = list => `<div class="tl">${list.map(it => `<div class="ti"><b>${e(it.t)}</b>${it.sub || it.when ? `<div class="red">${e(it.sub)}${it.sub && it.when ? " · " : ""}${e(it.when)}</div>` : ""}${it.pts.length ? `<ul>${it.pts.map(p => `<li>${e(p)}</li>`).join("")}</ul>` : ""}</div>`).join("")}</div>`;
+  const mobHTML = mob.bencana.length || mob.non.length ? `${mob.bencana.length ? `<div class="grp"><span class="tag">Bencana</span>${tl(mob.bencana)}</div>` : ""}${mob.non.length ? `<div class="grp"><span class="tag alt">Non bencana · pelatihan, workshop, dan kegiatan lain</span>${tl(mob.non)}</div>` : ""}` : "";
   const eduHTML = X.education || X.study ? `<div class="edu"><b class="red">${e(X.education || "Pendidikan")}</b><div>${e(X.study || "")}</div></div>` : "";
-  const trHTML = d.trainings.length ? `<div class="grid2">${d.trainings.slice(0, 12).map(it => `<div class="ci"><b>${e(it.t.replace(/\s*\b(19|20)\d{2}\b.*$/, "") || it.t)}</b><span>${it.y || ""}</span></div>`).join("")}</div>` : "";
-  const ceHTML = d.certs.length ? `<div class="grid2">${d.certs.slice(0, 10).map(it => `<div class="ci"><b>${e(it.t.replace(/\s*\b(19|20)\d{2}\b.*$/, "") || it.t)}</b><span>${e((String(it.t).match(/\b(19|20)\d{2}(\s*[–-]\s*(19|20)\d{2})?\b/) || [""])[0])}</span></div>`).join("")}</div>` : "";
-  const contact = [m.phone ? `<div>+${e(waNum(m.phone))}</div>` : "", m.email ? `<div>${e(m.email)}</div>` : "", m.chapter ? `<div>${e(m.chapter)}</div>` : "", m.province ? `<div>${e(m.province)}</div>` : "", m.mis ? `<div>No. MIS (SIAMO): <b>${e(m.mis)}</b></div>` : "", X.position ? `<div>${e(X.position)}</div>` : ""].join("");
-  const skills = lvl.length ? `<div class="sk">${lvl.map(s => `<div class="sr"><span class="sn">${e(s.c)}</span><span class="bar"><i style="width:${s.pct}%"></i></span><span class="sl">${s.label}</span></div>`).join("")}</div><p class="fine">Tingkat diperkirakan dari bukti pengalaman, pelatihan, dan penugasan yang tercatat.</p>` : "";
-  const langs = cvSplit(m.lang);
-  const langHTML = langs.length ? `<div class="lg">${langs.map(l => `<div><span class="dot"></span>${e(l)}</div>`).join("")}</div>` : "";
-  const extra = d.skillsExtra.concat(d.otherSkills);
-  const extraHTML = extra.length ? `<div class="chips">${extra.map(x => `<span>${e(x)}</span>`).join("")}</div>` : "";
+  const yl = list => list.length ? `<div class="yl">${list.map(it => { const yr = cvYears(it.t); return `<div class="yi"><span class="yr">${e(yr || (it.y || ""))}</span><span>${e(yr ? cvStripYear(it.t) : it.t)}</span></div>`; }).join("")}</div>` : "";
+  const contact = [m.phone ? `<div><span>WhatsApp</span>+${e(waNum(m.phone))}</div>` : "", m.email ? `<div><span>Email</span>${e(m.email)}</div>` : "", m.chapter ? `<div><span>Markas</span>${e(m.chapter)}</div>` : "", m.province ? `<div><span>Provinsi</span>${e(m.province)}</div>` : "", m.mis ? `<div><span>No. MIS (SIAMO)</span><b>${e(m.mis)}</b></div>` : "", X.position ? `<div><span>Posisi di PMI</span>${e(X.position)}</div>` : "", X.experience ? `<div><span>Pengalaman</span>${e(X.experience)}</div>` : ""].join("");
+  const chips = list => list.length ? `<div class="chips">${list.map(x => `<span>${e(x)}</span>`).join("")}</div>` : "";
+  const langs = cvSplit(m.lang), extra = d.skillsExtra.concat(d.otherSkills);
   const act = X.activity || X.contribution ? `${X.activity ? `<p>${e(X.activity)}</p>` : ""}${X.contribution ? `<p class="mu">${e(X.contribution)}</p>` : ""}` : "";
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>CV ${e(m.name)}</title>
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Daftar Riwayat Hidup ${e(m.name)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 @page{size:A4;margin:12mm 0 10mm}@page :first{margin:0 0 10mm}
 *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;font:9.4pt/1.45 "Public Sans","Segoe UI",Arial,sans-serif;color:#1B1F2A;background:#EEF0F4}
-.page{width:210mm;min-height:297mm;margin:0 auto;position:relative;overflow:hidden;background:#fff;padding:12mm 11mm 10mm}
-.page::before{content:"";position:absolute;right:-30mm;top:-20mm;width:150mm;height:150mm;border-radius:50%;background:radial-gradient(circle,rgba(200,16,46,.22),rgba(200,16,46,.06) 55%,transparent 70%);filter:blur(4px)}
+.page{width:210mm;min-height:297mm;margin:0 auto;position:relative;overflow:hidden;background:#fff;padding:12mm 11mm 8mm}
+.page::before{content:"";position:absolute;right:-30mm;top:-20mm;width:150mm;height:150mm;border-radius:50%;background:radial-gradient(circle,rgba(200,16,46,.22),rgba(200,16,46,.06) 55%,transparent 70%)}
 .page::after{content:"";position:absolute;left:-40mm;top:95mm;width:120mm;height:120mm;border-radius:50%;background:radial-gradient(circle,rgba(200,16,46,.10),transparent 65%)}
 .z{position:relative;z-index:1}
-.hero{display:grid;grid-template-columns:1fr 66mm;gap:6mm;align-items:start;min-height:96mm}
+.hero{display:grid;grid-template-columns:1fr 62mm;gap:6mm;align-items:center}
 .pill{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:99px;padding:4px 12px;font:700 8pt "Public Sans";letter-spacing:.06em;color:#B5121B;box-shadow:0 2px 8px rgba(200,16,46,.15)}
 .pill i{width:7px;height:7px;border-radius:50%;background:#C8102E}
-.big{font:700 44pt/0.92 Oswald,"Arial Narrow",Impact,sans-serif;letter-spacing:-.01em;margin:5mm 0 0;color:#1B1F2A;text-transform:uppercase}
-.big.red{color:#C8102E;font-size:54pt}
-.nm{display:flex;gap:3mm;margin-top:5mm;align-items:stretch}.nm .acc{width:2.2mm;border-radius:2mm;background:#C8102E;flex:none}
-.nm h1{margin:0;font:600 22pt/1.05 Oswald,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.01em}
+.big{font:700 38pt/0.95 Oswald,"Arial Narrow",Impact,sans-serif;margin:4mm 0 0;color:#1B1F2A;text-transform:uppercase}
+.big.red{color:#C8102E;font-size:50pt;margin-top:0}
+.nm{display:flex;gap:3mm;margin-top:4mm;align-items:stretch}.nm .acc{width:2.2mm;border-radius:2mm;background:#C8102E;flex:none}
+.nm h1{margin:0;font:600 21pt/1.08 Oswald,"Arial Narrow",sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
 .nm .rl{font:600 11pt Oswald,"Arial Narrow",sans-serif;color:#C8102E;text-transform:uppercase;margin-top:1mm}
-.sum{margin:4mm 0 0;font-size:9pt;color:#3A4152;text-align:justify}
-.ph{position:relative;margin-top:2mm}
-.ph img,.ph .ini{width:66mm;height:86mm;object-fit:cover;border-radius:6mm;display:block;box-shadow:0 10px 30px -12px rgba(120,10,25,.55);border:3px solid #fff}
+.sum{margin:3.5mm 0 0;font-size:9pt;color:#3A4152;text-align:justify;hyphens:auto}
+.ph{position:relative}
+.ph img,.ph .ini{width:62mm;height:80mm;object-fit:cover;border-radius:6mm;display:block;box-shadow:0 10px 30px -12px rgba(120,10,25,.55);border:3px solid #fff}
 .ph .ini{display:grid;place-items:center;background:linear-gradient(140deg,#FDECEE,#F6C9D0);color:#C8102E;font:700 40pt Oswald,sans-serif}
 .dia{position:absolute;width:9mm;height:9mm;transform:rotate(45deg);background:#C8102E;opacity:.9;border-radius:1mm}
-.dia.a{left:-7mm;top:30mm}.dia.b{left:-3mm;top:36mm;width:5mm;height:5mm;opacity:.55}.dia.c{right:-5mm;bottom:10mm;width:12mm;height:12mm;opacity:.75}.dia.d{right:3mm;bottom:4mm;width:6mm;height:6mm;opacity:.45}
-.cols{display:grid;grid-template-columns:1fr 70mm;gap:5mm;margin-top:5mm}
-.col{display:flex;flex-direction:column;gap:4mm}
-.card{background:rgba(255,255,255,.92);border:1px solid #F1D5DA;border-radius:4mm;padding:4mm 4.5mm;box-shadow:0 4px 14px -8px rgba(120,10,25,.25);break-inside:avoid}
-.card h2{display:flex;align-items:center;gap:2.5mm;margin:0 0 3mm;font:600 12pt Oswald,"Arial Narrow",sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.dia.a{left:-6mm;top:24mm}.dia.b{left:-2mm;top:30mm;width:5mm;height:5mm;opacity:.55}.dia.c{right:-5mm;bottom:9mm;width:12mm;height:12mm;opacity:.75}.dia.d{right:3mm;bottom:3mm;width:6mm;height:6mm;opacity:.45}
+.flow{column-count:2;column-gap:5mm;margin-top:5mm;column-fill:balance}
+.card{display:inline-block;width:100%;margin:0 0 4mm;background:rgba(255,255,255,.94);border:1px solid #F1D5DA;border-radius:4mm;padding:4mm 4.5mm;box-shadow:0 4px 14px -8px rgba(120,10,25,.25);break-inside:avoid;page-break-inside:avoid}
+.card.long{display:block;break-inside:auto;page-break-inside:auto}
+.card h2{display:flex;align-items:center;gap:2.5mm;margin:0 0 3mm;font:600 11.5pt/1.15 Oswald,"Arial Narrow",sans-serif;letter-spacing:.05em;text-transform:uppercase}
 .ic{width:7mm;height:7mm;border-radius:1.6mm;background:#C8102E;display:grid;place-items:center;flex:none}.ic svg{width:4.4mm;height:4.4mm}
 .red{color:#C8102E;font-weight:700;font-size:8.6pt}
-.tl{position:relative;padding-left:5mm;display:flex;flex-direction:column;gap:3mm}
+.grp+.grp{margin-top:3.5mm}
+.tag{display:inline-block;margin-bottom:2.5mm;padding:.7mm 2.6mm;border-radius:99px;background:#C8102E;color:#fff;font:700 7.6pt "Public Sans";letter-spacing:.04em}.tag.alt{background:#FDECEE;color:#9E0F25}
+.tl{position:relative;padding-left:5mm;display:flex;flex-direction:column;gap:2.6mm}
 .tl::before{content:"";position:absolute;left:1.2mm;top:1.5mm;bottom:1.5mm;width:.5mm;background:#F2B9C2}
-.ti{position:relative}.ti::before{content:"";position:absolute;left:-5mm;top:1mm;width:2.8mm;height:2.8mm;border-radius:50%;background:#C8102E;box-shadow:0 0 0 1mm #FDE3E7}
-.ti b{font-size:9.6pt}.ti ul{margin:1mm 0 0;padding-left:4mm}.ti li{margin:.6mm 0;font-size:8.8pt;color:#3A4152}
+.ti{position:relative;break-inside:avoid}.ti::before{content:"";position:absolute;left:-5mm;top:1mm;width:2.8mm;height:2.8mm;border-radius:50%;background:#C8102E;box-shadow:0 0 0 1mm #FDE3E7}
+.ti b{font-size:9.3pt;overflow-wrap:anywhere}.ti ul{margin:1mm 0 0;padding-left:4mm}.ti li{margin:.6mm 0;font-size:8.7pt;color:#3A4152}
 .edu b{display:block;font-size:9.4pt}.edu div{font-size:9pt;color:#3A4152}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:2.4mm 5mm}.ci b{display:block;font-size:8.8pt;color:#C8102E;line-height:1.3}.ci span{font-size:8.2pt;color:#5B6273}
-.ct div{font-size:9pt;margin:.6mm 0;color:#2A3040;overflow-wrap:anywhere}
-.sk{display:flex;flex-direction:column;gap:2mm}.sr{display:grid;grid-template-columns:1fr 18mm 13mm;align-items:center;gap:2mm;font-size:8.6pt}
-.sn{line-height:1.25}.bar{height:2mm;border-radius:2mm;background:#FBE3E7;overflow:hidden}.bar i{display:block;height:100%;border-radius:2mm;background:linear-gradient(90deg,#E0475E,#B5121B)}.sl{font-weight:700;font-size:7.8pt;color:#B5121B;text-align:right}
-.fine{margin:2.5mm 0 0;font-size:7pt;color:#8A90A0}
-.lg div{display:flex;align-items:center;gap:2mm;font-size:9pt;margin:1mm 0}.dot{width:2.2mm;height:2.2mm;border-radius:50%;background:#C8102E}
-.chips{display:flex;flex-wrap:wrap;gap:1.5mm}.chips span{background:#FDECEE;color:#9E0F25;border-radius:1.5mm;padding:.8mm 2.4mm;font-size:8.2pt;font-weight:600}
+.yl{display:flex;flex-direction:column;gap:1.6mm}.yi{display:grid;grid-template-columns:19mm 1fr;gap:2mm;font-size:8.8pt;line-height:1.35}.yr{color:#C8102E;font-weight:700;white-space:nowrap}
+.ct div{display:grid;grid-template-columns:29mm 1fr;gap:2mm;font-size:8.8pt;margin:.8mm 0;overflow-wrap:anywhere}.ct span{color:#8A90A0;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:1.6mm}.chips span{background:#FDECEE;color:#9E0F25;border-radius:1.5mm;padding:.9mm 2.4mm;font-size:8.4pt;font-weight:600;line-height:1.3}
+.lg{display:flex;flex-wrap:wrap;gap:1mm 5mm}.lg div{display:flex;align-items:center;gap:2mm;font-size:9pt}.dot{width:2.2mm;height:2.2mm;border-radius:50%;background:#C8102E}
 p{margin:0 0 2mm}.mu{color:#3A4152;font-size:8.8pt;text-align:justify}
-.cta{background:linear-gradient(135deg,#C8102E,#8E0B1F);color:#fff;border-radius:4mm;padding:4mm;display:flex;gap:3mm;align-items:center;break-inside:avoid}
+.cta{display:flex;width:100%;margin:0 0 4mm;background:linear-gradient(135deg,#C8102E,#8E0B1F);color:#fff;border-radius:4mm;padding:4mm;gap:3mm;align-items:center;break-inside:avoid}
 .cta h3{margin:0 0 1mm;font:600 12pt Oswald,"Arial Narrow",sans-serif;letter-spacing:.05em;text-transform:uppercase}.cta p{margin:0;font-size:8pt;opacity:.92}
 .cta img{width:21mm;height:21mm;border-radius:2mm;background:#fff;padding:1mm;flex:none}
-.foot{margin-top:4mm;font-size:7.4pt;color:#8A90A0;display:flex;justify-content:space-between}
+.foot{margin-top:1mm;font-size:7.4pt;color:#8A90A0;display:flex;justify-content:space-between}
 @media screen{body{padding:14px}.page{box-shadow:0 8px 30px -12px rgba(0,0,0,.35)}}
 @media print{body{background:#fff}.page{min-height:0;width:auto}}
 </style></head><body><div class="page"><div class="z">
 <div class="hero"><div>
   <span class="pill"><i></i>ROSTER WASH · PALANG MERAH INDONESIA</span>
-  <div class="big">Curriculum</div><div class="big red">Vitae</div>
+  <div class="big">Daftar Riwayat</div><div class="big red">Hidup</div>
   <div class="nm"><span class="acc"></span><div><h1>${e(m.name)}</h1><div class="rl">${e(role2)}</div></div></div>
   <p class="sum">${e(d.summary)}</p>
 </div><div class="ph">${photo}<span class="dia a"></span><span class="dia b"></span><span class="dia c"></span><span class="dia d"></span></div></div>
-<div class="cols"><div class="col">
-  ${card("brief", "Pengalaman", tlHTML)}
+<div class="flow">
+  ${card("brief", "Pengalaman mobilisasi bersama PMI", mobHTML, "long")}
+  ${card("phone", "Kontak & data diri", contact ? `<div class="ct">${contact}</div>` : "")}
+  ${card("star", "Kemampuan", chips(d.comp))}
   ${card("cap", "Pendidikan", eduHTML)}
-  ${card("book", "Pelatihan", trHTML)}
-  ${card("award", "Sertifikasi", ceHTML)}
+  ${card("book", "Pelatihan", yl(d.trainings))}
+  ${card("award", "Sertifikasi", yl(d.certs))}
+  ${card("brief", "Keahlian lain", chips(extra))}
+  ${card("globe", "Bahasa", langs.length ? `<div class="lg">${langs.map(l => `<div><span class="dot"></span>${e(l)}</div>`).join("")}</div>` : "")}
   ${card("heart", "Aktivitas & kontribusi", act)}
-</div><div class="col">
-  ${card("phone", "Kontak", contact ? `<div class="ct">${contact}</div>` : "")}
-  ${card("star", "Kemampuan", skills)}
-  ${card("globe", "Bahasa", langHTML)}
-  ${card("brief", "Keahlian lain", extraHTML)}
-  ${qr ? `<div class="cta"><div><h3>Hubungi saya</h3><p>Pindai untuk menyimpan kontak${m.phone ? " WhatsApp" : ""}${m.email ? " dan email" : ""}.</p></div><img src="${qr}" alt="Kode QR kontak"></div>` : ""}
-</div></div>
+  ${qr ? `<div class="cta"><div><h3>Hubungi saya</h3><p>Pindai untuk menyimpan kontak${m.phone ? " WhatsApp" : ""}${m.email ? " dan email" : ""} ke ponsel.</p></div><img src="${qr}" alt="Kode QR kontak"></div>` : ""}
+</div>
 <div class="foot"><span>Disusun otomatis dari data Roster WASH PMI · ${e(fmtLong(today()))}</span><span>${e(m.name)}</span></div>
-</div></div></body></html>`;
+</div></div>
+<script>
+// Bila isi hanya sedikit melebihi satu halaman A4, perkecil proporsional agar muat satu halaman (tanpa ruang kosong di halaman 2).
+(function(){var A4=276*96/25.4;function fit(){var p=document.querySelector(".page");if(!p)return;p.style.zoom=1;var h=p.scrollHeight;p.style.zoom=(h>A4&&h<A4*1.3)?((A4-4)/h).toFixed(4):1;}
+window.addEventListener("load",fit);window.addEventListener("beforeprint",fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);fit();})();
+</script></body></html>`;
 }
 
 function cvAllowed(mid) { return (S.isAdmin && !memberView()) || (S.uid && mid === S.uid); }
