@@ -69,7 +69,7 @@ rep('const loadImg=src=>new Promise(r=>{const i=new Image();', 'const loadImg=sr
 rep('''  if(self)id=S.uid;''', '''  if(self)id=S.uid;
   try{m.photo=await uploadPhoto(m.photo)}catch(e){fail(e.message);return}''')
 rep('const mm=S.members[mid]||{};const thumb=await thumbOf(mm.photo);', 'const mm=S.members[mid]||{};const thumb=mm.photo||"";')
-rep('if(m&&(!c.name||(!c.thumb&&m.photo)))fill[mid]={name:m.name,thumb:c.thumb||await thumbOf(m.photo)}', 'if(m&&(!c.name||(!c.thumb&&m.photo)))fill[mid]={name:m.name,thumb:c.thumb||m.photo||""}')
+rep('if(m&&(!c.name||!c.chapter||(!c.thumb&&m.photo)))fill[mid]={chapter:originOf(m),name:m.name,thumb:c.thumb||await thumbOf(m.photo)}', 'if(m&&(!c.name||!c.chapter||(!c.thumb&&m.photo)))fill[mid]={chapter:originOf(m),name:m.name,thumb:c.thumb||m.photo||""}')
 
 # Google Sheets: read a sheet shared "anyone with the link" via the gviz CSV endpoint
 rep('async function gsCall(tool,input){', 'async function gsCallUnused(tool,input){')

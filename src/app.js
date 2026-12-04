@@ -190,7 +190,7 @@ function toolbar(){
 const BN={beranda:"Beranda",roster:"Anggota",alert:"Alert",seleksi:"Seleksi",kartu:"Kartu",laporan:"Laporan"};
 function tabsBar(){
   const bn=$("#bnav");
-  if(memberView()){const hasAnn=announced().length;bn.innerHTML=[["m-top","Beranda",I.home],hasAnn?["m-ann","Info",I.info]:null,["m-alert","Alert",I.bell],["m-dep","Tugas",I.pin],["m-card","Kartu",I.id],["m-rep","Laporan",I.chart]].filter(Boolean).map(([id,l,ic])=>`<button data-act="jump" data-v="${id}">${ic}<span>${l}</span></button>`).join("")}
+  if(memberView()){const hasAnn=annFresh().length;bn.innerHTML=[["m-top","Beranda",I.home],hasAnn?["m-ann","Info",I.info]:null,["m-alert","Alert",I.bell],["m-dep","Tugas",I.pin],["m-card","Kartu",I.id],["m-rep","Laporan",I.chart]].filter(Boolean).map(([id,l,ic])=>`<button data-act="jump" data-v="${id}">${ic}<span>${l}</span></button>`).join("")}
   else{const t=tabOf(S.route),bdg={alert:alerts().filter(a=>a.status==="terbuka").length,seleksi:pendingList().length,laporan:allReports().filter(x=>!x.r.seen).length};bn.innerHTML=TABS.map(([k,,ic])=>`<a class="${t===k?"on":""}" href="#${k==="seleksi"&&S.selAlert?"seleksi-"+S.selAlert:k}">${ic}<span>${BN[k]}</span>${bdg[k]?`<i>${bdg[k]}</i>`:""}</a>`).join("")}
   if(memberView()&&!S.session){$("#tabs").innerHTML="";bn.innerHTML="";return}
   if(memberView()){$("#tabs").innerHTML=`<a class="tab on" href="#beranda"><span class="n">1</span>${I.home}<span class="t">Beranda Anggota</span></a>`;return}
@@ -208,7 +208,7 @@ function render(){
     if(!S.session){if(S.view==="signin"&&cp.querySelector("#authbox"))return;S.view="signin";cp.innerHTML=vSignin()}
     else if(!S.members[S.uid]){if(S.view==="register"&&cp.querySelector("#mform"))return;S.view="register";cp.innerHTML=vRegister()}
     else if(!S.isAdminAcct&&S.members[S.uid]&&S.members[S.uid].account&&!S.members[S.uid].hasPassword&&!(typeof hasPasswordSession==="function"&&hasPasswordSession())){S.view="setpw";if(!cp.querySelector("#firstpw"))cp.innerHTML=vSetPassword()}
-    else{S.view="portal";if(S.annSeen==null){try{S.annSeen=+localStorage.getItem("rosterwash.annSeen")||0}catch(e){S.annSeen=0}}cp.innerHTML=vMemberHome();const latest=announced()[0];if(latest){try{localStorage.setItem("rosterwash.annSeen",String(latest.announce.at))}catch(e){}}}
+    else{S.view="portal";if(S.annSeen==null){try{S.annSeen=+localStorage.getItem("rosterwash.annSeen")||0}catch(e){S.annSeen=0}}cp.innerHTML=vMemberHome();const latest=annFresh()[0];if(latest){try{localStorage.setItem("rosterwash.annSeen",String(latest.announce.at))}catch(e){}}}
   }else{
     S.view="";const t=tabOf(S.route);
     if(t==="beranda"){work.classList.add("solo");lp.innerHTML="";rp.innerHTML="";cp.innerHTML=vAdminHome()}
@@ -223,17 +223,19 @@ function allReports(){const out=[];members().forEach(m=>Object.entries(m.reports
 const COND={baik:["Baik","ok"],lelah:["Lelah, perlu istirahat","warn"],dukungan:["Perlu dukungan kesehatan/psikososial","red"]};
 const METRICS=[["water","Air bersih didistribusikan","liter"],["people","Penerima manfaat","jiwa"],["sanit","Fasilitas sanitasi dibangun/diperbaiki","unit"],["hp","Sesi promosi kebersihan","sesi"],["wq","Sampel uji kualitas air","sampel"]];
 const nf=n=>Number(n).toLocaleString("id-ID");
+function originOf(m){if(!m)return"";const ch=String(m.chapter||"").trim(),pv=String(m.province||"").trim();return ch&&pv&&!ch.toLowerCase().includes(pv.toLowerCase())&&!/pusat|ifrc|partner/i.test(ch)?`${ch}, ${pv}`:ch||pv}
 function depList(items,opt){opt=opt||{};
   if(!items.length)return `<p class="muted">${opt.empty||"Belum ada penugasan berlangsung."}</p>`;
   return `<div class="dlist">${items.map(({a,c,m})=>{const ph=phase(a),day=daysBetween(a.start,today())+1,done=ph==="aktif"?Math.min(100,day/a.dur*100):0,nm=(m&&m.name)||c.name||"Anggota roster",mine=c.mid===S.uid;
     const pic=m?av(m,"sm"):c.thumb?`<img class="av sm" src="${esc(c.thumb)}" alt="">`:`<div class="av sm" aria-hidden="true">${esc(initials(nm))}</div>`;
-    return `<div class="ditem">${pic}<div><div class="t">${esc(nm)}${mine?' <span class="pill teal">Anda</span>':""}</div><div class="s">${esc(a.role)} · ${esc(a.location)}</div><div class="s">${ph==="aktif"?`Hari ke-${day} dari ${a.dur}`:`Berangkat ${fmt(a.start)}`} · s/d ${fmt(endOf(a))}</div><div class="prog"><i style="width:${done}%"></i></div></div>${opt.card&&(m||mine)?`<button class="btn sm" data-act="card" data-a="${a.id}" data-m="${c.mid}">${I.id}Kartu</button>`:""}</div>`}).join("")}</div>`}
+    return `<div class="ditem">${pic}<div><div class="t">${esc(nm)}${mine?' <span class="pill teal">Anda</span>':""}</div><div class="s">${esc(a.role)} · ${esc(a.location)}</div>${(m?originOf(m):c.chapter)?`<div class="s org">Asal PMI: ${esc(m?originOf(m):c.chapter)}</div>`:""}<div class="s">${ph==="aktif"?`Hari ke-${day} dari ${a.dur}`:`Berangkat ${fmt(a.start)}`} · s/d ${fmt(endOf(a))}</div><div class="prog"><i style="width:${done}%"></i></div></div>${opt.card&&(m||mine)?`<button class="btn sm" data-act="card" data-a="${a.id}" data-m="${c.mid}">${I.id}Kartu</button>`:""}</div>`}).join("")}</div>`}
 
 /* ---------- announcements of selected members ---------- */
 const ANN_PREP="Kepada seluruh personel yang telah terpilih untuk mengikuti penugasan PMI, diharapkan segera mempersiapkan segala kebutuhan penugasan, meliputi kelengkapan administrasi dan dokumen pribadi, kesiapan fisik dan mental, perlengkapan pribadi serta operasional, pemahaman terhadap tugas dan tanggung jawab, SOP, serta ketentuan keamanan dan keselamatan selama penugasan. Pastikan seluruh persiapan dilakukan dengan baik dan mengikuti arahan lebih lanjut dari tim koordinator sebelum keberangkatan.";
 function annText(a){const sel=Object.values(a.cand||{}).filter(c=>c.state==="terpilih");const note=a.announce&&a.announce.note;
   return `*PENGUMUMAN HASIL SELEKSI · ROSTER WASH PMI*\n${a.code} · ${a.role} — ${a.title}\nLokasi: ${a.location}\nPeriode: ${fmtLong(a.start)} – ${fmtLong(endOf(a))} (${a.dur} hari)\n\nAnggota terpilih:\n${sel.map((c,i)=>`${i+1}. ${c.name||"Anggota roster"}${c.cardNo?" ("+c.cardNo+")":""}`).join("\n")||"-"}\n\n${ANN_PREP}${note?"\n\n"+note:""}\n\nKartu ID penugasan dapat dilihat di Beranda Anggota.\n— Admin Roster WASH`}
 function announced(){return alerts().filter(a=>a.announce&&a.announce.at).sort((x,y)=>y.announce.at-x.announce.at)}
+const ANN_TTL=2*864e5;function annFresh(){return announced().filter(a=>Date.now()-a.announce.at<ANN_TTL)}
 function annCard(a,opt){opt=opt||{};const sel=Object.entries(a.cand||{}).filter(([,c])=>c.state==="terpilih");const mine=!!(S.uid&&a.cand&&a.cand[S.uid]&&a.cand[S.uid].state==="terpilih");const isNew=opt.member&&a.announce.at>(S.annSeen||0);
   return `<article class="ann ${mine&&opt.member?"mine":""}"><div class="spread"><span class="lbl-up">Pengumuman hasil seleksi · ${stampT(a.announce.at)}</span>${isNew?'<span class="pill teal">Baru</span>':""}</div>
    <h3>${esc(a.role)} — ${esc(a.title)}</h3><div class="meta"><span class="mono">${esc(a.code)}</span><span>${I.pin}${esc(a.location)}</span><span>${I.cal}${fmt(a.start)} – ${fmt(endOf(a))}</span><span>${I.clock}${a.dur} hari</span></div>
@@ -290,7 +292,7 @@ function vMemberHome(){
     const when=c.respAt?" "+stampT(c.respAt):"";
     return `<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><span class="pill ok" style="align-self:flex-start;white-space:normal">✓ ${s==="bersedia"?"Kesediaan Anda sudah terkirim":"Pengajuan Anda sudah terkirim"}${esc(when)}</span><span class="muted" style="font-size:.82rem">Sedang menunggu hasil seleksi. Hasilnya diumumkan di Beranda dan lewat email/WhatsApp.</span><div>${btn("menolak","Batalkan pengajuan","ghost")}</div></div>`};
   const reps=m.reports||{};
-  const anns=announced();
+  const anns=annFresh();
   return `<section class="hero mhero" id="m-top"><div class="phead">${av(m,"lg")}<div><p class="eyebrow">Beranda anggota · sudah masuk</p><h1 style="font-size:clamp(1.6rem,3.2vw,2.3rem)">${esc(m.name)}</h1>
     <p class="lead" style="margin:0">${esc(m.role)} · ${esc(m.level||"")}${m.chapter?" · "+esc(m.chapter):""}</p>
     <p class="lead" style="margin:0;font-size:.86rem">No. MIS (SIAMO): <b class="mono">${esc(m.mis||"belum diisi")}</b>${m.mis?"":` · <a href="#" data-act="edit-self" style="color:inherit">lengkapi</a>`}</p>
@@ -1154,7 +1156,7 @@ document.addEventListener("click",async e=>{
     case"admin-add":adminAdd();break;
     case"admin-rm":adminRm(b.dataset.u,b);break;
     case"logout":await sb.auth.signOut();S.viewAs="admin";toast("Anda sudah keluar");break;
-    case"announce":{const note=($("#annnote")&&$("#annnote").value||"").trim().slice(0,1000);const fill={};for(const [mid,c] of Object.entries(a.cand||{})){if(c.state!=="terpilih")continue;const m=S.members[mid];if(m&&(!c.name||(!c.thumb&&m.photo)))fill[mid]={name:m.name,thumb:c.thumb||m.photo||""}}
+    case"announce":{const note=($("#annnote")&&$("#annnote").value||"").trim().slice(0,1000);const fill={};for(const [mid,c] of Object.entries(a.cand||{})){if(c.state!=="terpilih")continue;const m=S.members[mid];if(m&&(!c.name||!c.chapter||(!c.thumb&&m.photo)))fill[mid]={chapter:originOf(m),name:m.name,thumb:c.thumb||m.photo||""}}
       await write("update","alerts",aid,{announce:{at:Date.now(),note},cand:fill}).then(()=>{toast("Pengumuman tampil di Beranda semua anggota");if(typeof broadcastModal==="function")setTimeout(()=>broadcastModal("announce",aid),500)}).catch(()=>{});break}
     case"unannounce":if(arm(b,"ua"+aid,"Tekan lagi untuk menarik")){await write("update","alerts",aid,{announce:null}).then(()=>toast("Pengumuman ditarik")).catch(()=>{})}break;
     case"copyann":copy(annText(a),"Teks pengumuman");break;
@@ -1237,7 +1239,7 @@ document.addEventListener("click",async e=>{
       const nums=sel.map(c=>parseInt(String(c.cardNo||"").split("-").pop())||0);const no=`${a.code}-${String(Math.max(0,...nums)+1).padStart(2,"0")}`;
       const full=sel.length+1>=(a.slots||1);
       const mm=S.members[mid]||{};const thumb=mm.photo||"";
-      await write("update","alerts",aid,Object.assign({cand:{[mid]:{state:"terpilih",cardNo:no,selectedAt:Date.now(),name:mm.name||"",thumb}}},full?{status:"terisi"}:{})).catch(()=>{});
+      await write("update","alerts",aid,Object.assign({cand:{[mid]:{state:"terpilih",cardNo:no,selectedAt:Date.now(),name:mm.name||"",thumb,chapter:originOf(mm)}}},full?{status:"terisi"}:{})).catch(()=>{});
       await write("update","members",mid,{status:"ditugaskan"}).catch(()=>{});
       toast("Terpilih. Kartu ID diterbitkan.");S.selCard=aid+"|"+mid;showCard(aid,mid);break}
     case"unselect":await write("update","alerts",aid,Object.assign({cand:{[mid]:{state:"bersedia",cardNo:""}}},a.status==="terisi"?{status:"terbuka"}:{})).catch(()=>{});
@@ -1300,7 +1302,7 @@ function alertRow(d){const o={};for(const k in ACOLS)if(d[k]!==undefined)o[ACOLS
 function candRow(c){const o={};if(c.state!==undefined)o.state=c.state;if(c.cardOverride!==undefined)o.card_override=c.cardOverride||{};if(c.self!==undefined)o.self_response=!!c.self;
   [["invitedAt","invited_at"],["answeredAt","answered_at"],["emailAt","email_at"],["waAt","wa_at"],["selectedAt","selected_at"]].forEach(([k,col])=>{if(c[k]!==undefined)o[col]=isoT(c[k])});
   if(c.answeredAt!==undefined&&c.self===undefined)o.self_response=false;
-  if(c.cardNo!==undefined)o.card_no=c.cardNo||null;if(c.name!==undefined)o.name=c.name||null;if(c.thumb!==undefined)o.thumb=c.thumb||null;return o}
+  if(c.cardNo!==undefined)o.card_no=c.cardNo||null;if(c.name!==undefined)o.name=c.name||null;if(c.thumb!==undefined)o.thumb=c.thumb||null;if(c.chapter!==undefined)o.chapter=c.chapter||null;return o}
 function toErr(e){if(!e)return {code:"unavailable",message:""};if(e.code==="42501"||/row-level security/i.test(e.message||""))return {code:"not_granted",message:e.message};
   if(e.code==="23505")return {code:"server",message:"Email atau data ini sudah terdaftar di roster."};
   return {code:"server",message:e.message||"Gagal menyimpan."}}
@@ -1356,7 +1358,7 @@ async function loadAll(){
   r.forEach(x=>{const mm=members[x.member_id];if(mm)mm.reports[x.alert_id]={summary:x.summary,metrics:x.metrics||{},cond:x.cond,issues:x.issues,recs:x.recs,seen:x.seen,at:msT(x.submitted_at)}});
   const alerts={};
   a.forEach(x=>{alerts[x.id]={kind:x.kind||"bencana",focus:x.focus||"",catCode:x.cat_code||"",seq:x.seq||0,code:x.code,title:x.title,emergency:x.emergency,role:x.role,location:x.location,start:x.start_date,dur:x.dur,deadline:x.deadline,slots:x.slots,desc:x.description,status:x.status,createdAt:msT(x.created_at),announce:x.announce_at?{at:msT(x.announce_at),note:x.announce_note}:null,cand:{}}});
-  c.forEach(x=>{const al=alerts[x.alert_id];if(!al)return;al.cand[x.member_id]={state:x.state,self:x.self_response,respAt:x.self_response?msT(x.answered_at):null,answeredAt:x.self_response?null:msT(x.answered_at),invitedAt:msT(x.invited_at),emailAt:msT(x.email_at),waAt:msT(x.wa_at),cardNo:x.card_no||"",cardOverride:x.card_override||{},selectedAt:msT(x.selected_at),name:x.name||"",thumb:x.thumb||""}});
+  c.forEach(x=>{const al=alerts[x.alert_id];if(!al)return;al.cand[x.member_id]={state:x.state,self:x.self_response,respAt:x.self_response?msT(x.answered_at):null,answeredAt:x.self_response?null:msT(x.answered_at),invitedAt:msT(x.invited_at),emailAt:msT(x.email_at),waAt:msT(x.wa_at),cardNo:x.card_no||"",cardOverride:x.card_override||{},selectedAt:msT(x.selected_at),name:x.name||"",thumb:x.thumb||"",chapter:x.chapter||""}});
   S.members=members;S.alerts=alerts;
   const app=s.find(x=>x.key==="app"),sh=s.find(x=>x.key==="sheet");
   const ik=s.find(x=>x.key==="intake");

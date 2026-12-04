@@ -195,6 +195,8 @@ const OUT = process.env.SHOTS || "/tmp";
     if (await p.getAttribute("#m-wag a", "href") !== "https://chat.whatsapp.com/AbCdEf123456") throw new Error("join group button missing"); await p.waitForSelector("text=Selamat, Anda terpilih");
     if (await p.locator("#m-ann .ann >> text=Kepada seluruh personel yang telah terpilih").count()) throw new Error("preparation text must not be on the announcement card");
     await p.waitForSelector("text=MIS-3374-0012");
+    if (await p.locator("#m-dep .ditem").count() && !(await p.locator("#m-dep .ditem .org").count())) throw new Error("asal PMI missing in Penugasan berlangsung");
+    if (await p.locator("#m-dep .ditem .org").count() && !/^Asal PMI: \S/.test(await p.locator("#m-dep .ditem .org").first().innerText())) throw new Error("asal PMI text");
     await p.click("#m-card [data-act=card]"); await p.waitForSelector("#dlbtn"); await p.waitForTimeout(1200); await shot("06-idcard");
     const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 6000 }), p.click("#dlbtn")]);
     if (!/^kartu-id-WASH-.*\.png$/.test(dl.suggestedFilename())) throw new Error("download name: " + dl.suggestedFilename());
@@ -225,7 +227,9 @@ const OUT = process.env.SHOTS || "/tmp";
     await shot("16-cv-online"); await p.click("#modal [data-act=close]");
     await p.click("#m-top [data-act=cv-open]"); await p.frameLocator("#cvframe").locator("h1:has-text('Wulan Pratiwi')").waitFor(); await p.frameLocator("#cvframe").locator(".card h2 >> text=Pengalaman mobilisasi").waitFor(); await p.frameLocator("#cvframe").locator("text=WASH-BJR-").first().waitFor(); await p.click("#modal [data-act=close]");
     await p.click("#m-rep [data-act=report]"); await p.fill("#rsum", "Promosi kebersihan di 3 posko pengungsian."); await p.fill("#rm-people", "1250");
+    await p.evaluate(() => window.__mockdb.alerts.forEach(a => { if (a.announce_at) a.announce_at = new Date(Date.now() - 3 * 864e5).toISOString(); }));
     await p.click("[data-act=report-save]"); await p.waitForTimeout(600); await p.waitForSelector("#m-rep >> text=Terkirim");
+    if (await p.locator("#m-ann").count() || await p.locator("#bnav [data-v=m-ann], #bnav >> text=Info").count()) throw new Error("announcement older than 2 days still shown on member home");
   });
   await step("wulan (now admin) switches to Mode Admin and reads the report", async () => {
     await p.click("[data-act=mode][data-v=admin]"); await p.waitForSelector("text=Mode admin", { timeout: 4000 });
