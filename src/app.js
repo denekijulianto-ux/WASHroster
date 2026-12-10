@@ -297,7 +297,7 @@ function vMemberHome(){
     <p class="lead" style="margin:0">${esc(m.role)} · ${esc(m.level||"")}${m.chapter?" · "+esc(m.chapter):""}</p>
     <p class="lead" style="margin:0;font-size:.86rem">No. MIS (SIAMO): <b class="mono">${esc(m.mis||"belum diisi")}</b>${m.mis?"":` · <a href="#" data-act="edit-self" style="color:inherit">lengkapi</a>`}</p>
     <p class="lead" style="margin:0;font-size:.86rem">${I.mail.replace("<svg",'<svg width="14" height="14" style="vertical-align:-2px"')} ${esc(m.email||"-")}${m.phone?" · WA +"+waNum(m.phone):""}</p>
-    <div class="row" style="gap:8px">${pill(MSTAT,m.status)}<button class="btn sm" data-act="edit-self">${I.edit}Ubah profil & CV</button><button class="btn sm" data-act="cv-open" data-m="${S.uid}">${I.dl}CV saya</button>${m.status==="tersedia"?`<button class="btn sm" data-act="avail" data-v="tidak">Tandai tidak tersedia</button>`:m.status==="tidak"?`<button class="btn sm" data-act="avail" data-v="tersedia">Tandai tersedia</button>`:""}</div></div></div></section>
+    <div class="row" style="gap:8px"><span class="availgrp">${pill(MSTAT,m.status)}${m.status==="tersedia"?`<button class="btn sm" data-act="avail" data-v="tidak">Tandai tidak tersedia</button>`:m.status==="tidak"?`<button class="btn sm" data-act="avail" data-v="tersedia">Tandai tersedia</button>`:""}</span><button class="btn sm" data-act="edit-self">${I.edit}Ubah profil & CV</button></div></div></div></section>
   ${typeof washpediaHTML==="function"?washpediaHTML():""}
   ${typeof waGroupJoinHTML==="function"?waGroupJoinHTML():""}
   ${anns.length?`<section class="card" id="m-ann"><div class="card-h"><h2>Pengumuman anggota terpilih</h2>${anns.filter(a=>a.announce.at>(S.annSeen||0)).length?`<span class="pill teal">${anns.filter(a=>a.announce.at>(S.annSeen||0)).length} baru</span>`:""}</div><div class="card-b">${anns.slice(0,6).map(a=>annCard(a,{member:true})).join("")}</div></section>`:""}
@@ -376,7 +376,7 @@ function memberInspector(){
    ${typeof docsInspector==="function"?docsInspector(id):""}
    ${(()=>{const ms=matchesFor(m);return ms.length?`<div class="isec"><span class="lbl-up">Kecocokan dengan penugasan tersedia (${ms.length})</span>${ms.map(x=>recRow(m,x.a,x.r,true)).join("")}</div>`:`<div class="isec"><span class="lbl-up">Kecocokan dengan penugasan</span><p class="muted" style="font-size:.86rem">Belum ada alert terbuka. Kecocokan muncul otomatis saat ada alert baru.</p></div>`})()}
    <div class="isec"><span class="lbl-up">Kontak</span>${m.phone?`<div class="copyline"><span style="width:16px;color:#128C4A;display:inline-flex">${I.wa}</span><code>+${waNum(m.phone)}</code><button class="btn sm ghost" data-act="copytxt" data-t="+${waNum(m.phone)}">${I.copy}</button></div>`:""}${m.email?`<div class="copyline"><span style="width:16px;display:inline-flex">${I.mail}</span><code>${esc(m.email)}</code><button class="btn sm ghost" data-act="copytxt" data-t="${esc(m.email)}">${I.copy}</button></div>`:""}${!m.phone&&!m.email?`<p class="muted">Belum ada kontak.</p>`:""}</div>
-   <div class="isec"><span class="lbl-up">Profil</span><dl class="kv"><dt>No. MIS (SIAMO)</dt><dd class="mono">${esc(m.mis||"-")}</dd><dt>Provinsi</dt><dd>${esc(m.province||"-")}</dd><dt>Asal Markas PMI</dt><dd>${esc(m.chapter||"-")}</dd><dt>Keahlian</dt><dd class="pre">${esc(m.skills||"-")}</dd><dt>Bahasa</dt><dd>${esc(m.lang||"-")}</dd><dt>Terdaftar</dt><dd>${m.createdAt?stampT(m.createdAt):"-"}</dd></dl></div>
+   <div class="isec"><span class="lbl-up">Profil</span><dl class="kv"><dt>No. MIS (SIAMO)</dt><dd class="mono">${esc(m.mis||"-")}</dd><dt>NIK KTP</dt><dd class="mono">${esc((m.ident||{}).nik||"-")}</dd><dt>Paspor</dt><dd>${(m.ident||{}).passport_no?`<span class="mono">${esc(m.ident.passport_no)}</span> · berlaku s/d ${esc(fmt(m.ident.passport_exp))}${pasporWarn(m.ident.passport_exp)?` <span class="pill warn">${esc(pasporWarn(m.ident.passport_exp))}</span>`:""}`:"-"}</dd><dt>Provinsi</dt><dd>${esc(m.province||"-")}</dd><dt>Asal Markas PMI</dt><dd>${esc(m.chapter||"-")}</dd><dt>Keahlian</dt><dd class="pre">${esc(m.skills||"-")}</dd><dt>Bahasa</dt><dd>${esc(m.lang||"-")}</dd><dt>Terdaftar</dt><dd>${m.createdAt?stampT(m.createdAt):"-"}</dd></dl></div>
    ${(()=>{const h=assignmentsOf(id);return `<div class="isec"><span class="lbl-up">Riwayat penugasan (${h.length}×${h.length?", "+h.reduce((t,x)=>t+(+x.a.dur||0),0)+" hari":""})</span>${h.length?historyList(m,h):`<p class="muted" style="font-size:.86rem">Belum pernah ditugaskan.</p>`}</div>`})()}
    <div class="isec"><span class="lbl-up">Riwayat alert (${hist.length})</span>${hist.length?`<div class="dlist">${hist.map(({a,c})=>`<div class="ditem"><div><div class="t">${esc(a.title)}</div><div class="s mono">${esc(a.code)} · ${fmt(a.start)} · ${a.dur} hari</div></div>${pill(CSTAT,c.state)}${c.state==="terpilih"?`<button class="btn sm" data-act="card" data-a="${a.id}" data-m="${id}">Kartu</button>`:""}</div>`).join("")}</div>`:`<p class="muted">Belum pernah diundang.</p>`}</div>`}
 function regSummary(){
@@ -765,7 +765,18 @@ function memberFields(m,self){
     <div class="field full"><label for="mskills">Keahlian &amp; sertifikasi</label><input class="input" id="mskills" placeholder="mis. PHAST, operator WTU, uji kualitas air" value="${esc(m.skills||"")}"></div>
     <div class="field"><label for="mstat">Status ketersediaan</label><select class="input" id="mstat">${stats.map(([k,v])=>`<option value="${k}" ${m.status===k?"selected":""}>${v[0]}</option>`).join("")}</select></div>
     <div class="field"><label for="mlang">Bahasa</label><input class="input" id="mlang" placeholder="Indonesia, Inggris…" value="${esc(m.lang||"")}"></div>
+    ${identFields(m)}
     <p class="err field full" id="merr" hidden></p></form>`}
+/* Data identitas (NIK KTP, paspor) — hanya terlihat oleh pemilik profil dan admin. */
+const pasporWarn=exp=>{if(!exp)return"";const d=daysBetween(today(),exp);return d<0?"Paspor sudah habis masa berlakunya.":d<183?`Masa berlaku tinggal ${d} hari — banyak negara mensyaratkan minimal 6 bulan.`:""};
+function identFields(m){const id=m.ident||{};const w=pasporWarn(id.passport_exp);
+  return `<fieldset class="field full identbox"><legend>Dokumen identitas <span class="muted">(rahasia · hanya Anda dan admin)</span></legend>
+    <div class="form" style="margin:0">
+    <div class="field full"><label for="mnik">NIK KTP</label><input class="input mono" id="mnik" inputmode="numeric" maxlength="20" placeholder="16 digit" value="${esc(id.nik||"")}"><span class="hint">KTP elektronik berlaku seumur hidup.</span></div>
+    <div class="field full"><label for="mpno">No. paspor <span class="muted">(jika ada)</span></label><input class="input mono" id="mpno" maxlength="20" placeholder="mis. X1234567" value="${esc(id.passport_no||"")}"></div>
+    <div class="field"><label for="mpiss">Tanggal terbit paspor</label><input class="input" id="mpiss" type="date" value="${esc(id.passport_issued||"")}"></div>
+    <div class="field"><label for="mpexp">Berlaku sampai</label><input class="input" id="mpexp" type="date" value="${esc(id.passport_exp||"")}">${w?`<span class="hint warn">${esc(w)}</span>`:""}</div>
+    </div></fieldset>`}
 function memberForm(m,self){
   m=m||{status:"tersedia",role:ROLES[0],level:LEVELS[0]};
   openModal(self?"Ubah profil saya":m.id?"Ubah anggota":"Tambah anggota roster",(self&&m.id&&typeof cvoPanel==="function"?cvoPanel(Object.assign({},S.members[m.id]||m,{id:m.id})):"")+memberFields(m,self),
@@ -788,6 +799,11 @@ async function saveMember(id,self){
   if(reg&&!m.phone)return fail("Isi nomor WhatsApp aktif, untuk menerima alert penugasan.");
   if(reg&&!m.province)return fail("Isi provinsi asal.");
   if(reg&&!reg.checked)return fail("Centang persetujuan penggunaan data untuk melanjutkan.");
+  if($("#mnik")){const nik=v("mnik").replace(/\D/g,""),pno=v("mpno").replace(/\s/g,"").toUpperCase(),pi=v("mpiss"),pe=v("mpexp");
+    if(nik&&nik.length!==16)return fail("NIK KTP harus 16 digit.");
+    if(pno&&!pe)return fail("Isi masa berlaku paspor.");
+    if(pi&&pe&&pe<=pi)return fail("Masa berlaku paspor harus setelah tanggal terbit.");
+    m.ident={nik,passport_no:pno,passport_issued:pno?pi:"",passport_exp:pno?pe:""}}
   if(self)id=S.uid;
   try{m.photo=await uploadPhoto(m.photo)}catch(e){fail(e.message);return}
   const old=id&&S.members[id];const nid=id||newId("m");
@@ -928,7 +944,7 @@ async function exportCandidates(aid){
   const row=(c,i)=>{const m=c.m,X=mx(m),w=washProfile(m),past=assignmentsOf(m.id).filter(x=>x.a.id!==aid);
     return {"No":i+1,"Nama":m.name,"Skor kecocokan":c.rel.score,"Alasan kecocokan":reasonSentence(c.rel),"Status kandidat":(CSTAT[c.state]||[c.state])[0],
       "Cara masuk daftar":c.self?"Mengajukan diri":"Diundang admin","Waktu menjawab":d(c.respAt||c.answeredAt),
-      "Profil WASH":m.role,"Kategori":m.level||"","Posisi/jabatan di PMI":X.position||"","Asal markas":m.chapter||"","Provinsi":m.province||"","No. MIS (SIAMO)":m.mis||"",
+      "Profil WASH":m.role,"Kategori":m.level||"","Posisi/jabatan di PMI":X.position||"","Asal markas":m.chapter||"","Provinsi":m.province||"","No. MIS (SIAMO)":m.mis||"","NIK KTP":(m.ident||{}).nik||"","No. paspor":(m.ident||{}).passport_no||"","Paspor berlaku s/d":(m.ident||{}).passport_exp||"",
       "WhatsApp":m.phone?"+"+waNum(m.phone):"","Email":m.email||"","Status ketersediaan":(MSTAT[m.status]||[m.status])[0],
       "Respon layanan WASH":w.resp.join(" | "),"Melatih/mengajar WASH":w.teach.join(" | "),"Pelatihan/kegiatan WASH":w.train.concat(w.act).join(" | "),
       "Nilai tambah non-WASH":w.nonTeach.concat(w.nonResp).join(" | "),"Penugasan lewat roster":past.length,
@@ -1295,7 +1311,7 @@ route();
    ===================================================================== */
 const isoT=t=>t?new Date(t).toISOString():null;
 const msT=t=>t?Date.parse(t):null;
-const MCOLS={cvData:"cv_data",name:"name",email:"email",mis:"mis",phone:"phone",role:"role",level:"level",province:"province",chapter:"chapter",skills:"skills",lang:"lang",status:"status",photo:"photo",source:"source",sheetSig:"sheet_sig"};
+const MCOLS={ident:"ident",cvData:"cv_data",name:"name",email:"email",mis:"mis",phone:"phone",role:"role",level:"level",province:"province",chapter:"chapter",skills:"skills",lang:"lang",status:"status",photo:"photo",source:"source",sheetSig:"sheet_sig"};
 const ACOLS={code:"code",title:"title",emergency:"emergency",role:"role",location:"location",start:"start_date",dur:"dur",deadline:"deadline",slots:"slots",desc:"description",status:"status",kind:"kind",focus:"focus"};
 function memberRow(d){const o={};for(const k in MCOLS)if(d[k]!==undefined)o[MCOLS[k]]=d[k]==null?"":d[k];if(o.sheet_sig==="")o.sheet_sig=null;if(o.email!==undefined)o.email=String(o.email||"").toLowerCase()||null;return o}
 function alertRow(d){const o={};for(const k in ACOLS)if(d[k]!==undefined)o[ACOLS[k]]=d[k];if(d.announce!==undefined){o.announce_at=d.announce&&d.announce.at?isoT(d.announce.at):null;o.announce_note=d.announce&&d.announce.note||""}return o}
@@ -1314,7 +1330,7 @@ function hasPasswordSession(){const amr=jwtClaims().amr||[];return amr.some(x=>(
 async function remoteWrite(kind,coll,id,data,prev){
   if(coll==="members"){
     const self=id===S.uid||id==="me";
-    if(self&&kind==="set"){const p={};["name","phone","role","level","province","chapter","skills","lang","mis","status","photo"].forEach(k=>{if(data[k]!==undefined)p[k]=data[k]});chk(await sb.rpc("save_my_profile",{p}));return}
+    if(self&&kind==="set"){const p={};["name","phone","role","level","province","chapter","skills","lang","mis","status","photo"].forEach(k=>{if(data[k]!==undefined)p[k]=data[k]});chk(await sb.rpc("save_my_profile",{p}));if(data.ident!==undefined&&JSON.stringify(data.ident)!==JSON.stringify((prev||{}).ident||{}))chk(await sb.rpc("save_my_ident",{p:data.ident}));return}
     if(self&&data.responses){for(const [aid,r] of Object.entries(data.responses))chk(await sb.rpc("respond",{p_alert:aid,p_state:r.state}));return}
     if(self&&data.reports&&Object.values(data.reports).some(r=>r.summary!=null)){for(const [aid,r] of Object.entries(data.reports))chk(await sb.rpc("submit_report",{p_alert:aid,p:{summary:r.summary,metrics:r.metrics||{},cond:r.cond,issues:r.issues||"",recs:r.recs||""}}));return}
     if(self&&!S.isAdmin&&data.status&&Object.keys(data).length===1){chk(await sb.rpc("set_my_status",{s:data.status}));return}
@@ -1354,7 +1370,7 @@ async function loadAll(){
   const me=S.session.user.id;
   S.admins=ad;S.isAdminAcct=ad.some(x=>x.user_id===me);S.isAdmin=S.isAdminAcct&&hasPasswordSession();
   const members={};let myId=null;
-  m.forEach(x=>{members[x.id]={name:x.name,email:x.email||"",phone:x.phone,role:x.role,level:x.level,province:x.province,chapter:x.chapter,skills:x.skills,lang:x.lang,mis:x.mis||"",extra:x.extra||{},cvData:x.cv_data||{},status:x.status,photo:x.photo,source:x.source,account:!!x.user_id,hasPassword:!!x.has_password,sheetSig:x.sheet_sig,createdAt:msT(x.created_at),reports:{}};if(x.user_id===me)myId=x.id});
+  m.forEach(x=>{members[x.id]={name:x.name,email:x.email||"",phone:x.phone,role:x.role,level:x.level,province:x.province,chapter:x.chapter,skills:x.skills,lang:x.lang,mis:x.mis||"",extra:x.extra||{},cvData:x.cv_data||{},ident:x.ident||{},status:x.status,photo:x.photo,source:x.source,account:!!x.user_id,hasPassword:!!x.has_password,sheetSig:x.sheet_sig,createdAt:msT(x.created_at),reports:{}};if(x.user_id===me)myId=x.id});
   r.forEach(x=>{const mm=members[x.member_id];if(mm)mm.reports[x.alert_id]={summary:x.summary,metrics:x.metrics||{},cond:x.cond,issues:x.issues,recs:x.recs,seen:x.seen,at:msT(x.submitted_at)}});
   const alerts={};
   a.forEach(x=>{alerts[x.id]={kind:x.kind||"bencana",focus:x.focus||"",catCode:x.cat_code||"",seq:x.seq||0,code:x.code,title:x.title,emergency:x.emergency,role:x.role,location:x.location,start:x.start_date,dur:x.dur,deadline:x.deadline,slots:x.slots,desc:x.description,status:x.status,createdAt:msT(x.created_at),announce:x.announce_at?{at:msT(x.announce_at),note:x.announce_note}:null,cand:{}}});

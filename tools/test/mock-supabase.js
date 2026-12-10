@@ -31,7 +31,7 @@ const canRead = (t, r) => {
 };
 const err = (message, code = "P0001") => ({ data: null, error: { message, code } });
 const defaults = {
-  members: () => ({ id: uuid(), user_id: null, email: null, extra: {}, phone: "", role: "Suplai Air Bersih", level: "Relawan (KSR/TSR)", province: "", chapter: "", skills: "", lang: "", mis: "", status: "tersedia", photo: "", source: "manual", sheet_sig: null, has_password: false, created_at: now() }),
+  members: () => ({ id: uuid(), user_id: null, email: null, extra: {}, ident: {}, phone: "", role: "Suplai Air Bersih", level: "Relawan (KSR/TSR)", province: "", chapter: "", skills: "", lang: "", mis: "", status: "tersedia", photo: "", source: "manual", sheet_sig: null, has_password: false, created_at: now() }),
   alerts: () => ({ id: uuid(), kind: "bencana", focus: "", emergency: "", slots: 1, description: "", status: "terbuka", announce_at: null, announce_note: "", created_at: now() }),
   candidates: () => ({ card_override: {}, self_response: false, invited_at: null, answered_at: null, email_at: null, wa_at: null, card_no: null, selected_at: null, name: null, thumb: null, chapter: null }),
   reports: () => ({ seen: false, submitted_at: now(), metrics: {} }),
@@ -68,6 +68,7 @@ function builder(t) {
   return b;
 }
 const rpcs = {
+  save_my_ident({ p }) { const m = myMember(); if (!m) return err("Profil tidak ditemukan"); const nik = String(p.nik || "").replace(/\D/g, ""); if (nik && nik.length !== 16) return err("NIK harus 16 digit"); m.ident = { nik, passport_no: String(p.passport_no || "").toUpperCase(), passport_issued: p.passport_issued || "", passport_exp: p.passport_exp || "", updatedAt: Date.now() }; return { data: m, error: null }; },
   save_my_cv({ p }) { const m = myMember(); if (!m) return err("Profil tidak ditemukan"); const allowed = ["position", "education", "study", "experience", "wants", "confident", "trainings", "certs", "skills_extra", "activity", "contribution", "field_history"]; const clean = {}; allowed.forEach(k => { if (k in p) clean[k] = String(p[k] || ""); }); m.cv_data = Object.assign({}, m.cv_data || {}, clean, { updatedAt: Date.now(), source: "anggota" }); if ("lang" in p) m.lang = p.lang; return { data: m, error: null }; },
   roster_geo_stats() { if (!uid() || (!isAdmin() && !myMember())) return { data: [], error: null }; const g = {}; db.members.forEach(m => { const k = [m.province || "", m.level, m.status].join("|"); g[k] = (g[k] || 0) + 1; }); return { data: Object.entries(g).map(([k, n]) => { const [province, level, status] = k.split("|"); return { province, level, status, n }; }), error: null }; },
   app_settings() { const s = db.settings.find(x => x.key === "app"); return { data: s ? s.value : {}, error: null }; },
