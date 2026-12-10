@@ -293,11 +293,14 @@ function vMemberHome(){
     return `<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><span class="pill ok" style="align-self:flex-start;white-space:normal">✓ ${s==="bersedia"?"Kesediaan Anda sudah terkirim":"Pengajuan Anda sudah terkirim"}${esc(when)}</span><span class="muted" style="font-size:.82rem">Sedang menunggu hasil seleksi. Hasilnya diumumkan di Beranda dan lewat email/WhatsApp.</span><div>${btn("menolak","Batalkan pengajuan","ghost")}</div></div>`};
   const reps=m.reports||{};
   const anns=annFresh();
-  return `<section class="hero mhero" id="m-top"><div class="phead">${av(m,"lg")}<div><p class="eyebrow">Beranda anggota · sudah masuk</p><h1 style="font-size:clamp(1.6rem,3.2vw,2.3rem)">${esc(m.name)}</h1>
-    <p class="lead" style="margin:0">${esc(m.role)} · ${esc(m.level||"")}${m.chapter?" · "+esc(m.chapter):""}</p>
-    <p class="lead" style="margin:0;font-size:.86rem">No. MIS (SIAMO): <b class="mono">${esc(m.mis||"belum diisi")}</b>${m.mis?"":` · <a href="#" data-act="edit-self" style="color:inherit">lengkapi</a>`}</p>
-    <p class="lead" style="margin:0;font-size:.86rem">${I.mail.replace("<svg",'<svg width="14" height="14" style="vertical-align:-2px"')} ${esc(m.email||"-")}${m.phone?" · WA +"+waNum(m.phone):""}</p>
-    <div class="row" style="gap:8px"><span class="availgrp">${pill(MSTAT,m.status)}${m.status==="tersedia"?`<button class="btn sm" data-act="avail" data-v="tidak">Tandai tidak tersedia</button>`:m.status==="tidak"?`<button class="btn sm" data-act="avail" data-v="tersedia">Tandai tersedia</button>`:""}</span><button class="btn sm" data-act="edit-self">${I.edit}Ubah profil & CV</button></div></div></div></section>
+  return `<section class="hero mhero" id="m-top"><div class="mh">${av(m,"lg")}
+    <div class="mh-id"><p class="eyebrow">Beranda anggota · sudah masuk</p><h1>${esc(m.name)}</h1>
+      <p class="mh-role">${esc(m.role)} · ${esc(m.level||"")}${m.chapter?`<span class="mh-ch"> · ${esc(m.chapter)}</span>`:""}</p></div>
+    <div class="mh-meta">
+      <div class="mh-info"><span><small>No. MIS (SIAMO)</small><b class="mono">${esc(m.mis||"belum diisi")}</b>${m.mis?"":` <a href="#" data-act="edit-self" style="color:inherit">lengkapi</a>`}</span>
+        <span><small>Email</small><span class="mh-txt">${esc(m.email||"-")}</span></span>${m.phone?`<span><small>WA</small>+${esc(waNum(m.phone))}</span>`:""}</div>
+      <div class="mh-acts"><span class="availgrp">${pill(MSTAT,m.status)}${m.status==="tersedia"?`<button class="btn sm" data-act="avail" data-v="tidak">Tandai tidak tersedia</button>`:m.status==="tidak"?`<button class="btn sm" data-act="avail" data-v="tersedia">Tandai tersedia</button>`:""}</span><button class="btn sm" data-act="edit-self">${I.edit}Ubah profil & CV</button></div>
+    </div></div></section>
   ${typeof washpediaHTML==="function"?washpediaHTML():""}
   ${typeof waGroupJoinHTML==="function"?waGroupJoinHTML():""}
   ${anns.length?`<section class="card" id="m-ann"><div class="card-h"><h2>Pengumuman anggota terpilih</h2>${anns.filter(a=>a.announce.at>(S.annSeen||0)).length?`<span class="pill teal">${anns.filter(a=>a.announce.at>(S.annSeen||0)).length} baru</span>`:""}</div><div class="card-b">${anns.slice(0,6).map(a=>annCard(a,{member:true})).join("")}</div></section>`:""}
