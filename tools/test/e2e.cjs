@@ -192,6 +192,7 @@ const OUT = process.env.SHOTS || "/tmp";
     await p.waitForTimeout(800);
     if (await p.locator("[data-act=mode][data-v=anggota]").count()) await p.click("[data-act=mode][data-v=anggota]");
     await p.waitForSelector("text=Pengumuman anggota terpilih", { timeout: 4000 });
+    await p.waitForTimeout(500); await p.locator("#m-top").screenshot({ path: `${OUT}/e2e-05b-mhero.png` }); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); await p.locator("#m-top").screenshot({ path: `${OUT}/e2e-05c-mhero-mobile.png` }); await p.setViewportSize({ width: 1440, height: 900 });
     if (await p.getAttribute("#m-wag a", "href") !== "https://chat.whatsapp.com/AbCdEf123456") throw new Error("join group button missing"); await p.waitForSelector("text=Selamat, Anda terpilih");
     if (await p.locator("#m-ann .ann >> text=Kepada seluruh personel yang telah terpilih").count()) throw new Error("preparation text must not be on the announcement card");
     await p.waitForSelector("text=MIS-3374-0012");
