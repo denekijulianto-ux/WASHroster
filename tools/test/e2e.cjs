@@ -296,12 +296,14 @@ const OUT = process.env.SHOTS || "/tmp";
   });
   await step("member summary, match reasons and recommendations", async () => {
     await p.click(".tab:has-text('Beranda')"); await p.waitForSelector("text=Rekomendasi anggota untuk alert terbuka");
+    await p.evaluate(() => { const m = window.__mockdb.members.find(x => x.name === "Respon Cepat"); const c = document.createElement("canvas"); c.width = 360; c.height = 450; const x = c.getContext("2d"); x.fillStyle = "#c33"; x.fillRect(0, 0, 360, 450); m.photo = c.toDataURL("image/jpeg"); });
     await p.click(".tab:has-text('Anggota Roster')"); await p.click("tr[data-act=selm]:has-text('Respon Cepat')");
     await p.waitForSelector("text=Ringkasan profil"); await p.waitForSelector("text=Kecocokan dengan penugasan tersedia");
     await p.evaluate(() => { const m = window.__mockdb.members.find(x => x.name === "Respon Cepat"); m.level = "Pengurus PMI"; m.extra = { position: "Pengurus Bidang Penanggulangan Bencana", activity: "Guru SD dan penggerak posyandu di desa", contribution: "Melatih 30 kader posyandu tentang cuci tangan pakai sabun. Pernah ditugaskan di posko pengungsian gempa Cianjur 2022 untuk promosi kebersihan.", experience: "> 5 tahun", education: "S1", study: "Kesehatan Lingkungan", trainings: "MTDB 2019\nTOT WASH 2021" }; });
     await p.click("[data-act=org-edit]"); await p.click("[data-act=org-save]"); await p.waitForTimeout(800);
     await p.click("tr[data-act=selm]:has-text('Respon Cepat')");
-    await p.waitForSelector("text=Pengurus Bidang Penanggulangan Bencana"); await p.waitForSelector("text=Guru SD dan penggerak posyandu di desa");
+    await p.waitForSelector("text=Pengurus Bidang Penanggulangan Bencana");
+    await p.waitForTimeout(400); await p.locator("img.av[alt='Respon Cepat']").last().click(); await p.waitForSelector("#pzoom figcaption >> text=Respon Cepat"); await p.waitForTimeout(400); await shot("10z-photozoom"); await p.keyboard.press("Escape"); if (await p.locator("#pzoom").count()) throw new Error("zoom did not close"); await p.waitForSelector("text=Guru SD dan penggerak posyandu di desa");
     await p.waitForSelector(".memb >> text=Pengurus PMI"); await p.waitForSelector("text=Pengalaman kemanusiaan bersama PMI");
     await p.click(".more summary"); await p.waitForSelector("text=Melatih 30 kader posyandu"); await p.waitForSelector(".fh >> text=posko pengungsian gempa Cianjur 2022"); await p.waitForSelector(".wbox >> text=Respon layanan WASH · 1"); await p.waitForSelector(".wbox >> text=Melatih/mengajar WASH · 2"); await p.locator(".wbox").scrollIntoViewIfNeeded(); await shot("10c-wash");
     await p.click("[data-act=cv-open][data-m]"); await p.waitForSelector("#cvframe");

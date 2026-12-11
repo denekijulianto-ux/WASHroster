@@ -664,7 +664,7 @@ const endOf=a=>addDays(a.start,Math.max(1,+a.dur||1)-1);
 const stampT=t=>t?new Date(t).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
 const initials=n=>String(n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
 function waNum(p){let d=String(p||"").replace(/\D/g,"");if(!d)return"";if(d[0]==="0")d="62"+d.slice(1);else if(d[0]==="8")d="62"+d;return d}
-function av(m,cls){cls=cls||"";return m&&m.photo?`<img class="av ${cls}" src="${esc(m.photo)}" alt="">`:`<div class="av ${cls}" aria-hidden="true">${esc(initials(m&&m.name))}</div>`}
+function av(m,cls){cls=cls||"";return m&&m.photo?`<img class="av ${cls}" src="${esc(m.photo)}" alt="${esc(m.name||"")}">`:`<div class="av ${cls}" aria-hidden="true">${esc(initials(m&&m.name))}</div>`}
 const pill=(map,k)=>{const v=map[k]||[k,"off"];return `<span class="pill ${v[1]}">${esc(v[0])}</span>`};
 const sampleTag=o=>o&&o.sample?' <span class="pill sample">Contoh</span>':"";
 
@@ -781,7 +781,7 @@ function tabsBar(){
   const badge={alert:open,seleksi:pend,laporan:rep};
   $("#tabs").innerHTML=TABS.map(([k,l,ic],i)=>`<a class="tab ${t===k?"on":""}" href="#${k==="seleksi"&&S.selAlert?"seleksi-"+S.selAlert:k}"><span class="n">${i+1}</span>${ic}<span class="t">${l}</span>${badge[k]?`<span class="b">${badge[k]}</span>`:""}</a>`).join("");
 }
-function render(){
+function render(){try{document.body.classList.toggle("adm",typeof photoZoomOn==="function"&&photoZoomOn())}catch(e){}
   const ae=document.activeElement,fid=ae&&ae.id,ss=ae&&ae.selectionStart;
   header();toolbar();tabsBar();
   const work=$("#work"),lp=$("#lp"),cp=$("#cp"),rp=$("#rp");
